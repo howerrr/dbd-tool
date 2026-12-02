@@ -1338,15 +1338,37 @@ button {
         桌面视距比手机远，条目整体放大一档，否则图标和标题都看不太清：
           缩略 40 → 54px（角色卡 38 → 50px，右侧技能缩略 34 → 42px）
           标题 13.5 → 18px、副标题 11 → 13.5px
-        行高 = 缩略高 + 上下 padding，所以 padding 收到 14px，
-        整行约 89px —— 一屏能看 7 条左右。 */
+        并且做成**一张卡片**：圆角容器 + 行间分隔线 + 悬停时行底提亮配一道阵营色细条。
+        之前是一列只有下边框的裸行、760px 宽浮在页面中间，像一段没写完的表格；
+        现在它和详情抽屉一样有明确的边界，扫读时眼睛有落点。
+        行高 = 缩略高 + 上下 padding，整行约 89px —— 一屏能看 7 条左右。 */
   .results {
     max-width: 760px;
     margin-inline: auto;
+    margin-top: 14px;
+    padding: 0;
+    border: 1px solid var(--line2);
+    border-radius: 12px;
+    background: var(--elev1);
+    overflow: hidden; /* 首/末行的方角被圆角裁掉 */
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.34);
   }
   .res {
     gap: 16px;
     padding: 14px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .res:last-child {
+    border-bottom: 0;
+  }
+  /* 卡片里的按下态：--elev1 和卡片底同色，不提亮就完全没有反馈 */
+  .res:active {
+    background: var(--elev3);
+  }
+  /* 结果被截断的提示：贴着卡片底部的注脚，用一条分隔线与最后一行分开 */
+  .results__more {
+    padding: 12px 20px 14px;
+    border-top: 1px solid var(--line);
   }
   .res__shape {
     width: 54px;
@@ -1361,6 +1383,7 @@ button {
   }
   .res__t {
     font-size: 18px;
+    font-weight: 500; /* 深底上 18px 的常规字重偏软，提半档让标题立起来 */
   }
   .res__s {
     font-size: 13.5px;
@@ -1577,8 +1600,12 @@ button {
   .cell:hover .cell__nm {
     color: var(--ink);
   }
-  .res:hover {
-    background: var(--elev1);
+  /* 搜索结果行：桌面端它是卡片里的一行，悬停 = 行底提亮 + 左缘一道阵营色细条。
+     手机上没有 hover（这段媒体查询本身就只在精确指针下生效），行为不变。
+     标题不再提亮：站内文字一律骨白（\(--ink\)），纯白在暗底上刺眼。 */
+  .res:not(:active):hover {
+    background: var(--elev2);
+    box-shadow: inset 2px 0 0 var(--accent);
   }
   .chip-btn:hover:not([aria-pressed='true']) {
     border-color: var(--line3);
