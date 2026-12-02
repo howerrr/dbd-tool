@@ -1390,7 +1390,7 @@ button {
     margin: 0 auto;
     padding: 16px;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
     align-content: start;
     gap: 12px;
     border: 1px solid var(--line2);
@@ -1432,24 +1432,24 @@ button {
     font-size: 13px;
   }
   .res__shape {
-    width: 68px;
-    height: 68px;
+    width: 76px;
+    height: 76px;
   }
-  /* 角色缩略：跟图标同一档（54 → 62），比例仍是卡片实体的 198:241 */
+  /* 角色缩略：跟图标同一档，比例仍是卡片实体的 198:241 */
   .res__char {
-    width: 62px;
+    width: 70px;
   }
-  /* 角色结果右侧那 3 个技能小菱形：30px。卡宽约 355px，再大标题就没地方了 */
+  /* 角色结果右侧那 3 个技能小菱形 */
   .res__mini {
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
   }
+  /* 一排 2 列、每张约 538px 之后，标题有 300~420px 可用，
+     所以在**不做省略**的前提下也能放下 —— 长标题允许折成两行，
+     网格会把同一行的卡片拉成等高。 */
   .res__t {
     font-size: 18px;
     font-weight: 500; /* 深底上 18px 的常规字重偏软，提半档让标题立起来 */
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   /* 副标题在窄卡里一定会超宽（「技能 · 非凡 · 某个很长的角色名」），
      单行省略，保证每张卡高度一致 */
