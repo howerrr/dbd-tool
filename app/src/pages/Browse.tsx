@@ -8,6 +8,7 @@ import { SearchBar } from '../components/SearchBar';
 import { Section } from '../components/Section';
 import { TabBar, TopBar } from '../components/TopBar';
 import { loadAddonIndex, loadAddons, loadOwners, loadPerks } from '../data/api';
+import { canHover } from '../lib/pointer';
 import { rarityStyle } from '../lib/rarity';
 import { matchesAllTerms, matchesQuery, normText } from '../lib/search';
 import { hideSplash } from '../lib/splash';
@@ -56,6 +57,14 @@ const FILTER_TERMS = [
 const MAX_CROSS_HITS = 60;
 
 /**
+ * 桌面端「悬停预览」的两个延迟（毫秒）。
+ * 移入要等一小会儿：扫过一排图标时不该一路弹出；
+ * 移出也留一点：从图标移到旁边那个时能原地换内容，不会一收一放。
+ */
+const HOVER_OPEN_MS = 130;
+const HOVER_CLOSE_MS = 160;
+
+/**
  * 记录上次查看的角色（本地存储，隐私模式下静默失败）。
  * 早期还用它在总览上给该角色描一圈血环，但会和「按下变红」的反馈混淆，
  * 所以现在只写不读 —— 留作后续「快速回到上次」入口的数据基础。
@@ -90,6 +99,118 @@ export default function Browse() {
   const [addonIndex, setAddonIndex] = useState<AddonIndexEntry[]>([]);
 
   const [sheetEntry, setSheetEntry] = useState<Entry | null>(null);
+  /**
+   * 抽屉是「钉住」的还是「悬停预览」的。
+   *   - 点击打开 / 从搜索结果跳进来 → 钉住（鼠标移开不消失，走原有的关闭逻辑）
+   *   - 桌面端鼠标划过图标格       → 预览（移开就收，不显示遮罩、不吃指针事件）
+   */
+  const [sheetPinned, setSheetPinned] = useState(false);
+  const pinnedRef = useRef(false);
+  const hoverTimer = useRef<number | null>(null);
+  const leaveTimer = useRef<number | null>(null);
+  /** 当前鼠标所在的那一格（条目 id）。用来判断「离开」是不是已经被下一格接棒了 */
+  const hoveredRef = useRef<string | null>(null);
+  /** 当前显示的是不是「预览」（不是钉住） */
+  const previewingRef = useRef(false);
+
+  const clearHoverTimers = () => {
+    if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current);
+    if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current);
+    hoverTimer.current = null;
+    leaveTimer.current = null;
+  };
+
+  const setPinned = (v: boolean) => {
+    pinnedRef.current = v;
+    setSheetPinned(v);
+  };
+
+  /** 点击图标 / 结果行：钉住打开 */
+  const openSheet = (entry: Entry) => {
+    clearHoverTimers();
+    previewingRef.current = false;
+    setSheetEntry(entry);
+    setPinned(true);
+  };
+
+  /** 关闭：预览和钉住两种状态都要复位 */
+  const closeSheet = () => {
+    clearHoverTimers();
+    hoveredRef.current = null;
+    previewingRef.current = false;
+    setSheetEntry(null);
+    setPinned(false);
+  };
+
+  /**
+   * 桌面端悬停预览。两个延迟各有用途：
+   *   · 移入等 130ms —— 扫过一整排图标时不会一路闪；
+   *   · 移出等 160ms —— 从一格划到旁边那格时，收起会被下一次移入取消，
+   *     所以弹窗是**原地换内容**，不会「收起 → 再弹出」。
+   * 如果预览已经开着，划到下一格是**立刻**换内容（不再等那 130ms）。
+   *
+   * ⚠️ 判断离开的是不是「当前那一格」：mouseleave(A) 和 mouseenter(B) 的先后
+   *    在规范里没写死，如果 B 先到、A 后到，A 的收起逻辑会把 B 的预览关掉。
+   *    所以离开时比对 hoveredRef，已经被接棒就直接忽略。
+   */
+  const previewStart = (entry: Entry) => {
+    if (!canHover()) return;
+    hoveredRef.current = entry.id;
+    if (leaveTimer.current !== null) {
+      window.clearTimeout(leaveTimer.current);
+      leaveTimer.current = null;
+    }
+    if (pinnedRef.current) return;
+    if (hoverTimer.current !== null) {
+      window.clearTimeout(hoverTimer.current);
+      hoverTimer.current = null;
+    }
+    if (previewingRef.current) {
+      setSheetEntry(entry);
+      return;
+    }
+    hoverTimer.current = window.setTimeout(() => {
+      hoverTimer.current = null;
+      if (pinnedRef.current) return;
+      previewingRef.current = true;
+      setSheetEntry(entry);
+    }, HOVER_OPEN_MS);
+  };
+
+  const previewEnd = (entry: Entry) => {
+    if (!canHover()) return;
+    // 鼠标已经进了别的格子：那是接棒，不是离开
+    if (hoveredRef.current !== entry.id) return;
+    hoveredRef.current = null;
+    if (hoverTimer.current !== null) {
+      window.clearTimeout(hoverTimer.current);
+      hoverTimer.current = null;
+    }
+    if (pinnedRef.current) return;
+    if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current);
+    leaveTimer.current = window.setTimeout(() => {
+      leaveTimer.current = null;
+      if (pinnedRef.current) return;
+      previewingRef.current = false;
+      setSheetEntry(null);
+    }, HOVER_CLOSE_MS);
+  };
+
+  // 卸载时把两个定时器收掉，避免在已经离开的页面上 setState
+  useEffect(() => clearHoverTimers, []);
+
+  /**
+   * Esc 关闭抽屉。桌面端悬停预览让「移开就收」变得很轻，
+   * 但钉住之后仍然需要一个不依赖鼠标位置的出口 —— 键盘用户尤其需要。
+   */
+  useEffect(() => {
+    if (sheetEntry === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeSheet();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sheetEntry]);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -228,7 +349,8 @@ export default function Browse() {
       searchMemory.current = { query, chips: activeChips };
     }
 
-    setSheetEntry(null);
+    /* 换角色 / 换阵营时把抽屉彻底关掉（预览态也一并复位） */
+    closeSheet();
     setSearchOpen(false);
     setQuery('');
     setActiveChips([]);
@@ -484,7 +606,7 @@ export default function Browse() {
     const found = ownerPerks.find((e) => e.id === focus) ?? addons.find((e) => e.id === focus);
     if (!found) return; // 内容还没到，等下一轮
     handledFocus.current = focus;
-    setSheetEntry(found);
+    openSheet(found);
   }, [location.state, drilled, ownerPerks, addons]);
 
   /* 角色 → 该角色的技能，用于搜索结果右侧显示三个技能图标 */
@@ -565,7 +687,7 @@ export default function Browse() {
           <div className="results">
             {drilled
               ? entryHits.map((e) => (
-                  <button key={e.id} className="res" onClick={() => setSheetEntry(e)}>
+                  <button key={e.id} className="res" onClick={() => openSheet(e)}>
                     <span className="res__shape" data-kind={e.kind} style={rarityStyle(e.rarity, 'glow')}>
                       {e.icon ? (
                         <img src={e.icon} alt="" loading="lazy" decoding="async" />
@@ -696,8 +818,8 @@ export default function Browse() {
               </div>
             )}
 
-            <Section title="技能" entries={ownerPerks} onOpen={setSheetEntry} />
-            <Section title="配件" entries={addons} onOpen={setSheetEntry} />
+            <Section title="技能" entries={ownerPerks} onOpen={openSheet} onHover={previewStart} onHoverEnd={previewEnd} />
+            <Section title="配件" entries={addons} onOpen={openSheet} onHover={previewStart} onHoverEnd={previewEnd} />
 
             {contentLoading && <div className="state">正在雾中摸索…</div>}
 
@@ -723,7 +845,8 @@ export default function Browse() {
       <DetailSheet
         entry={sheetEntry}
         ownerName={owner?.name ?? SIDE_LABEL[side].cn}
-        onClose={() => setSheetEntry(null)}
+        preview={!sheetPinned}
+        onClose={closeSheet}
       />
     </div>
   );

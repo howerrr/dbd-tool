@@ -11,6 +11,8 @@ const DRAG_CLOSE_PX = 90;
 interface Props {
   entry: Entry | null;
   ownerName: string;
+  /** 桌面端的「悬停预览」态：不显示遮罩、不吃指针事件、读屏当作提示而不是对话框 */
+  preview?: boolean;
   onClose: () => void;
 }
 
@@ -21,8 +23,11 @@ interface Props {
  * - 下滑超过 90px 关闭
  * - 打开时把正文滚回顶部
  * - 描述里的「数值 + 单位」会被高亮（见 lib/highlight）
+ * - **预览态**（桌面端鼠标划过图标格）：同样的内容，但不铺遮罩、`pointer-events: none`。
+ *   后者是关键 —— 抽屉盖住底下的图标格时，如果它还能吃指针事件，
+ *   鼠标就「离开」了图标格，抽屉立刻收起来，格子里又出现鼠标，于是无限闪烁。
  */
-export function DetailSheet({ entry, ownerName, onClose }: Props) {
+export function DetailSheet({ entry, ownerName, preview = false, onClose }: Props) {
   const sheetRef = useRef<HTMLDivElement>(null);
   const drag = useRef({ on: false, startY: 0, dy: 0 });
   const open = entry !== null;
@@ -63,13 +68,15 @@ export function DetailSheet({ entry, ownerName, onClose }: Props) {
 
   return (
     <>
-      <div className="backdrop" data-open={open} onClick={onClose} />
+      {/* 预览态不铺遮罩：那是「点住」的标志，悬停时铺一层会把整页压暗、还会拦住鼠标 */}
+      <div className="backdrop" data-open={open && !preview} onClick={onClose} />
       <div
         ref={sheetRef}
         className="sheet"
         data-open={open}
-        role="dialog"
-        aria-modal="true"
+        data-preview={preview && open ? 'true' : undefined}
+        role={preview ? 'tooltip' : 'dialog'}
+        aria-modal={preview ? undefined : 'true'}
         aria-label="条目详情"
       >
         <div

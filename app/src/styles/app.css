@@ -932,6 +932,21 @@ button {
 .sheet[data-open='true'] {
   transform: translateY(0);
 }
+/* 预览态（桌面端鼠标划过图标格）：
+   ① 不吃指针事件 —— 抽屉盖在图标格上时，如果它挡住指针，鼠标就会「离开」格子，
+      抽屉立刻收起、格子重新露出鼠标，于是无限闪烁；
+   ② 比「钉住」时矮一点（72%），尽量少压住下面的网格，读起来也更像「浮出来的提示」。 */
+.sheet[data-preview='true'] {
+  pointer-events: none;
+  max-height: 72%;
+}
+/* 预览态不需要拖拽把手（那是触摸手势用的） */
+.sheet[data-preview='true'] .sheet__handle {
+  display: none;
+}
+.sheet[data-preview='true'] .sheet__body {
+  padding-top: 16px;
+}
 /* 顶部一道血色微光，全界面唯一的发光元素 */
 .sheet::before {
   content: '';
@@ -1377,6 +1392,19 @@ button {
     margin-inline: auto;
     max-height: 78%;
     border-inline: 1px solid var(--line2);
+  }
+  /* 桌面端悬停预览：抬到底部 Tab 栏**上方**，四角都是圆角，像一张浮出来的提示卡。
+     不贴底有两个好处：不会盖住导航；也不会盖住底排的图标格（虽然它 pointer-events: none，
+     盖住还是会把正在指的那个图标挡掉）。 */
+  .sheet[data-preview='true'] {
+    bottom: calc(var(--tab-h) + var(--safe-bottom) + 12px);
+    max-height: 64%;
+    border: 1px solid var(--line2);
+    border-radius: 16px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  }
+  .sheet[data-preview='true']::before {
+    border-radius: 16px 16px 0 0;
   }
   .detail-head h2 {
     font-size: 21px;
