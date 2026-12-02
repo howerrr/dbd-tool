@@ -916,7 +916,15 @@ button {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
+  /**
+   * 「抬起量」：抽屉离容器底边的距离。手机上是 0（贴底），桌面端会被改成
+   * Tab 栏高度 + 12px（浮在导航上方）。
+   * ⚠️ 收起时的位移必须把它算进去 —— 只写 translateY(101%) 的话，桌面端抽屉
+   * 抬起 68px 之后，剩下的 101% 位移不足以把它推出视口，就会在底部留一块
+   * 空白的圆角方框（`bottom` 被抬高、位移却还按 101% 算）。
+   */
+  --sheet-lift: 0px;
+  bottom: var(--sheet-lift);
   z-index: 50;
   display: flex;
   flex-direction: column;
@@ -926,7 +934,7 @@ button {
   border-radius: 16px 16px 0 0;
   background: var(--elev1);
   box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.7);
-  transform: translateY(101%);
+  transform: translateY(calc(101% + var(--sheet-lift)));
   transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
 }
 .sheet[data-open='true'] {
@@ -1382,9 +1390,10 @@ button {
            拖拽时 JS 会直接写 style.transform，在这里加 transform 会被覆盖掉。
         宽度 720：正文放大后每行装得下更多字，读起来不那么跳行。 */
   .sheet {
+    /* 抬起量交给变量统一算：`bottom` 和收起时的位移都用它（见 .sheet 基类） */
+    --sheet-lift: calc(var(--tab-h) + var(--safe-bottom) + 12px);
     max-width: 720px;
     margin-inline: auto;
-    bottom: calc(var(--tab-h) + var(--safe-bottom) + 12px);
     max-height: 64%;
     border: 1px solid var(--line2);
     border-radius: 16px;

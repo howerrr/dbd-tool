@@ -32,6 +32,16 @@ export function DetailSheet({ entry, ownerName, preview = false, onClose }: Prop
   const drag = useRef({ on: false, startY: 0, dy: 0 });
   const open = entry !== null;
 
+  /**
+   * 关掉的那 0.3s 里继续显示**上一条**内容。
+   * 如果 entry 一变 null 就把正文卸掉，抽屉会瞬间塌成一条只有内边距的空壳，
+   * 再往下滑出 —— 桌面端会明显看到底部先出现一块空白圆角方框。
+   * 所以这里留一份「最后一条非空条目」，让收起动画是一整张卡片滑下去。
+   */
+  const lastEntry = useRef<Entry | null>(null);
+  if (entry) lastEntry.current = entry;
+  const shown = entry ?? lastEntry.current;
+
   // 每次打开新的条目，正文滚回顶部
   useEffect(() => {
     if (!open) return;
@@ -64,7 +74,7 @@ export function DetailSheet({ entry, ownerName, preview = false, onClose }: Prop
   };
 
   // 详情里的文字与描边用 base 变体（更沉稳）；图标格的色条用 glow（见 Section）
-  const rarityVars = rarityStyle(entry?.rarity, 'base');
+  const rarityVars = rarityStyle(shown?.rarity, 'base');
 
   return (
     <>
@@ -90,23 +100,23 @@ export function DetailSheet({ entry, ownerName, preview = false, onClose }: Prop
         </div>
 
         <div className="sheet__body">
-          {entry && (
+          {shown && (
             <>
               <div className="detail-head">
-                <div className="detail-head__frame" data-kind={entry.kind} style={rarityVars}>
-                  {entry.icon ? (
-                    <img src={entry.icon} alt="" decoding="async" />
+                <div className="detail-head__frame" data-kind={shown.kind} style={rarityVars}>
+                  {shown.icon ? (
+                    <img src={shown.icon} alt="" decoding="async" />
                   ) : (
-                    <Glyph index={entry.glyph} />
+                    <Glyph index={shown.glyph} />
                   )}
                 </div>
                 <div className="detail-head__txt">
-                  <h2>{entry.title}</h2>
-                  {entry.titleEn && <div className="detail-head__en">{entry.titleEn}</div>}
+                  <h2>{shown.title}</h2>
+                  {shown.titleEn && <div className="detail-head__en">{shown.titleEn}</div>}
                   <div className="meta">
-                    {entry.kind === 'addon' && entry.rarity ? (
+                    {shown.kind === 'addon' && shown.rarity ? (
                       <span className="chip chip--rarity" style={rarityVars}>
-                        {RARITY_LABEL[entry.rarity]}
+                        {RARITY_LABEL[shown.rarity]}
                       </span>
                     ) : (
                       <span className="chip">技能</span>
@@ -117,11 +127,11 @@ export function DetailSheet({ entry, ownerName, preview = false, onClose }: Prop
               </div>
 
               <div className="desc">
-                {entry.description.length ? (
+                {shown.description.length ? (
                   /* 项目符号：数据里用的是 ·（U+00B7），这里同时认 •（U+2022）和 ‧。
                      之前只判 '•'，导致所有条目其实都没走 .bullet 样式（退化成行内小点），
                      改成统一的判据。 */
-                  entry.description.map((p, i) =>
+                  shown.description.map((p, i) =>
                     /^[·•‧]\s*/.test(p) ? (
                       <p className="bullet" key={i}>
                         {highlightNumbers(p.replace(/^[·•‧]\s*/, ''))}
@@ -135,7 +145,7 @@ export function DetailSheet({ entry, ownerName, preview = false, onClose }: Prop
                 )}
               </div>
 
-              {entry.flavor && <div className="flavor">{entry.flavor}</div>}
+              {shown.flavor && <div className="flavor">{shown.flavor}</div>}
             </>
           )}
         </div>
