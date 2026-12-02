@@ -1401,6 +1401,10 @@ button {
   .res {
     /* grid 项的自动最小尺寸是 min-content，长标题会把卡片撑破，必须显式归零 */
     min-width: 0;
+    /* **所有结果卡等高**：条目卡是「112px 图标 + 上下各 12px 内边距」= 136，
+       角色卡的内容更矮（立绘 73px 高），靠 align-items: center 竖直居中。
+       改图标尺寸时这个数要一起改，否则两类卡又会长短不一。 */
+    min-height: 136px;
     gap: 14px;
     padding: 12px 14px;
     border: 1px solid var(--line);
