@@ -1375,18 +1375,23 @@ button {
     --list-w: 1120px;
   }
 
-  /* 搜索结果：**卡片流**。每条结果是一张固定宽度的小卡，
-     整行用 space-around 均分，宽屏一排 3 张。
-     角色结果和条目结果共用同一个卡宽，所以两类列表的宽度是一致的。
+  /* 搜索结果：**卡片网格**。
+     不用 flex + space-around：那样每一行的卡片间距都不一样，最后一行不满时
+     卡片会被摊到中间/两端，看着很散（尤其只剩 1 张时孤零零地贴在正中央）。
+     改用 grid + `repeat(auto-fill, minmax(320px, 1fr))`：
+       · 列数随宽度自动变（1120 一栏时 3 列，每张约 354px）；
+       · 同一行/不同行的卡片宽度永远一致；
+       · 左对齐、间距恒定，最后一行不满就空在右边 —— 这是列表该有的样子。
+     auto-fill（不是 auto-fit）：空轨道保留，最后一行剩 1 张时它仍然是标准卡宽，
+     不会被拉宽铺满整行。
      内容一多就在这张卡片内部滚动（见「搜索态：结果区自己滚」那一节）。 */
   .results {
     width: min(var(--list-w), calc(100% - 36px));
     margin: 0 auto;
     padding: 16px;
-    display: flex;
-    flex-wrap: wrap;
-    align-content: flex-start;
-    justify-content: space-around;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    align-content: start;
     gap: 12px;
     border: 1px solid var(--line2);
     border-radius: 12px;
@@ -1394,8 +1399,8 @@ button {
     box-shadow: 0 14px 40px rgba(0, 0, 0, 0.34);
   }
   .res {
-    flex: 0 0 336px;
-    max-width: 100%;
+    /* grid 项的自动最小尺寸是 min-content，长标题会把卡片撑破，必须显式归零 */
+    min-width: 0;
     gap: 14px;
     padding: 12px 14px;
     border: 1px solid var(--line);
@@ -1411,10 +1416,10 @@ button {
     background: var(--elev3);
     transform: scale(0.99);
   }
-  /* 「还有 N 条未显示」与空态占满一整行，不参与卡片流 */
+  /* 「还有 N 条未显示」与空态占满一整行，不参与卡片网格 */
   .results__more,
   .results__empty {
-    flex: 1 0 100%;
+    grid-column: 1 / -1;
   }
   .results__empty {
     border: 0;
