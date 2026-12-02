@@ -411,6 +411,15 @@ button {
   display: flex;
   align-items: center;
   flex: 1;
+  /**
+   * `min-width: 0` 是必须的。
+   * `.field` 是 `.searchbar__row` 的 flex 项，默认 `min-width: auto` = 它的
+   * min-content 宽度；而**文本框的 min-content 是它的默认宽度（~170px）**，
+   * `input { min-width: 0 }` 也拦不住这一点。于是「放大镜 + 长角色名 + 文本框默认宽」
+   * 一起变成了 `.field` 的下限，窄屏上整行被撑出屏幕 —— 名字超过 8 个字就看得见。
+   * 这里放开下限，行内由 chip 的 max-width 和 input 的 flex 各自收缩。
+   */
+  min-width: 0;
   gap: 9px;
   height: 40px;
   padding: 0 11px;
@@ -441,11 +450,17 @@ button {
   font-size: 14px;
   color: var(--ink-faint);
 }
-/* 固定的搜索范围（角色页的角色名）：钉在放大镜后面，用阵营强调色。
-   右侧一根 1px 细线把它和「真正输入的内容」分开 —— 否则读起来像已经输入的文字。 */
+/* 固定的搜索范围（角色页的角色名 / 概览页的「杀手」「人类」）：钉在放大镜后面，
+   用阵营强调色。右侧一根 1px 细线把它和「真正输入的内容」分开 ——
+   否则读起来像已经输入的文字。
+   ⚠️ 它必须**可收缩 + 能省略**：名字最长有 12 字（威廉·“比尔”·奥弗贝克），
+   占宽 160px 以上，写死 `flex: none` 会把输入框挤没、整行撑出屏幕。
+   现在 `flex: 0 1 auto` + `max-width` 双保险：名额不够时先压它、出省略号，
+   输入区和提示词尽量留着。完整名字在顶栏标题里，也有 title 可以悬停查看。 */
 .field__scope {
-  flex: none;
-  max-width: 55%;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 40%;
   overflow: hidden;
   padding-right: 9px;
   margin-right: -1px;
