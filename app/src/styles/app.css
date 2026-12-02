@@ -932,20 +932,12 @@ button {
 .sheet[data-open='true'] {
   transform: translateY(0);
 }
-/* 预览态（桌面端鼠标划过图标格）：
-   ① 不吃指针事件 —— 抽屉盖在图标格上时，如果它挡住指针，鼠标就会「离开」格子，
-      抽屉立刻收起、格子重新露出鼠标，于是无限闪烁；
-   ② 比「钉住」时矮一点（72%），尽量少压住下面的网格，读起来也更像「浮出来的提示」。 */
+/* 预览态（桌面端鼠标划过图标格）不吃指针事件：
+   抽屉盖在图标格上时，如果它挡住指针，鼠标就会「离开」格子，
+   抽屉立刻收起、格子重新露出鼠标，于是无限闪烁。
+   （预览态和钉住态的其它差异见桌面端「6. 抽屉」那一段 —— 几何形状是一样的） */
 .sheet[data-preview='true'] {
   pointer-events: none;
-  max-height: 72%;
-}
-/* 预览态不需要拖拽把手（那是触摸手势用的） */
-.sheet[data-preview='true'] .sheet__handle {
-  display: none;
-}
-.sheet[data-preview='true'] .sheet__body {
-  padding-top: 16px;
 }
 /* 顶部一道血色微光，全界面唯一的发光元素 */
 .sheet::before {
@@ -1383,28 +1375,32 @@ button {
     font-size: 12px;
   }
 
-  /* 6. 抽屉：变成居中的卡片，仍然从底部滑入。
-        ⚠️ 只能改 max-width / margin —— 拖拽时 JS 会直接写 style.transform，
-           在这里加 transform 会在拖动瞬间被覆盖掉。
-        宽度从 640 放到 720：正文放大后每行装得下更多字，读起来不那么跳行。 */
+  /* 6. 抽屉：桌面端**一律是浮卡** —— 悬停预览和点击钉住长得一模一样，
+        区别只有「钉住时会铺一层遮罩、并且能吃指针事件」。
+        这样从悬停划过去点一下，卡片不会突然从半空跳到贴底、从圆角变平角。
+        ⚠️ 只能改 max-width / margin / bottom 这些定位属性 ——
+           拖拽时 JS 会直接写 style.transform，在这里加 transform 会被覆盖掉。
+        宽度 720：正文放大后每行装得下更多字，读起来不那么跳行。 */
   .sheet {
     max-width: 720px;
     margin-inline: auto;
-    max-height: 78%;
-    border-inline: 1px solid var(--line2);
-  }
-  /* 桌面端悬停预览：抬到底部 Tab 栏**上方**，四角都是圆角，像一张浮出来的提示卡。
-     不贴底有两个好处：不会盖住导航；也不会盖住底排的图标格（虽然它 pointer-events: none，
-     盖住还是会把正在指的那个图标挡掉）。 */
-  .sheet[data-preview='true'] {
     bottom: calc(var(--tab-h) + var(--safe-bottom) + 12px);
     max-height: 64%;
     border: 1px solid var(--line2);
     border-radius: 16px;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
   }
-  .sheet[data-preview='true']::before {
-    border-radius: 16px 16px 0 0;
+  /* 桌面上没有「上滑关闭」的手势，拖拽把手没有意义（关闭走遮罩 / Esc） */
+  .sheet > .sheet__handle {
+    display: none;
+  }
+  .sheet > .sheet__body {
+    padding-top: 16px;
+  }
+  /* 预览态与钉住态的**唯一**差异：预览不吃指针事件。
+     抽屉浮在底部、会盖住偏下的图标格，能吃指针就会「移出→收起→重新露出→移入」无限闪。 */
+  .sheet[data-preview='true'] {
+    pointer-events: none;
   }
   .detail-head h2 {
     font-size: 21px;
