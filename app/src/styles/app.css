@@ -1432,17 +1432,17 @@ button {
     font-size: 13px;
   }
   .res__shape {
-    width: 54px;
-    height: 54px;
+    width: 68px;
+    height: 68px;
   }
+  /* 角色缩略：跟图标同一档（54 → 62），比例仍是卡片实体的 198:241 */
   .res__char {
-    width: 50px;
+    width: 62px;
   }
-  /* 卡片流里一条卡只有 336px：角色结果还要塞 3 个技能小菱形，
-     42px 会把标题挤没，所以缩到 26px —— 它是线索不是主角 */
+  /* 角色结果右侧那 3 个技能小菱形：30px。卡宽约 355px，再大标题就没地方了 */
   .res__mini {
-    width: 26px;
-    height: 26px;
+    width: 30px;
+    height: 30px;
   }
   .res__t {
     font-size: 18px;
