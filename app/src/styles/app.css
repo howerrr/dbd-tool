@@ -503,11 +503,11 @@ button {
   background: var(--elev2);
   border: 1px solid var(--perk-edge);
 }
-/* 搜索结果里的技能图标同样裁成菱形放大 */
+/* 搜索结果里的技能图标同样裁成菱形放大 —— 100% 才和 ::before 那颗菱形外框严丝合缝 */
 .res__shape[data-kind='perk'] svg,
 .res__shape[data-kind='perk'] img {
-  width: 94%;
-  height: 94%;
+  width: 100%;
+  height: 100%;
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 /* 角色结果的卡片缩略：复用 .char__av 的图层，只改尺寸 */
@@ -528,8 +528,8 @@ button {
   object-fit: contain;
 }
 .res__shape[data-kind='perk'] img {
-  width: 94%;
-  height: 94%;
+  width: 100%;
+  height: 100%;
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 .res__shape[data-kind='addon'] {
@@ -538,9 +538,10 @@ button {
   border: 1px solid var(--rarity, var(--line));
   border-radius: 2px;
 }
+/* 配件图标 84% → 92%：留出 1px 边框和一点点呼吸，但不会像之前那样明显缩在框里 */
 .res__shape[data-kind='addon'] img {
-  width: 84%;
-  height: 84%;
+  width: 92%;
+  height: 92%;
 }
 
 .res__txt {
@@ -731,16 +732,19 @@ button {
   transition: 0.16s;
 }
 /* 按下时不再整圈点亮血色（长按会残留高亮），只保留 scale 反馈 */
-/* 技能图标：裁成菱形并尽量顶满整框（inset 1.5% 保留一圈描边可见）。
-   原来 inset 28% 只能显示 44% 的画面，太小；
-   裁成菱形后能用到整块面积，也更像游戏里的技能形态。 */
+/* 技能图标：裁成菱形并**顶满整框**。
+   菱形外框（.cell__frame::before，inset 14.6% 再 rotate 45°）的四个顶点正好落在
+   格子的上下左右边中点上，所以图标用 inset: 0 的同一个菱形时，两者严丝合缝；
+   留 1.5% 时四周会露出一圈底色的缝，看着像「图标比框小」。
+   原来 inset 28% 只能显示 44% 的画面，太小。 */
 .cell[data-kind='perk'] .cell__ic {
-  inset: 1.5%;
+  inset: 0;
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
-/* 配件图标：与详情抽屉头部的配件图标保持一致（84%） */
+/* 配件图标：8% → 4%（84% → 92%），留出 1px 边框 + 一点点呼吸，
+   之前那圈 8% 的空隙在 96px 的格子上有 8px，看着明显缩了一圈 */
 .cell[data-kind='addon'] .cell__ic {
-  inset: 8%;
+  inset: 4%;
 }
 
 /* ---------- 图标内容 ---------- */
@@ -1019,17 +1023,17 @@ button {
   height: 58%;
   object-fit: contain;
 }
-/* 技能详情头：图标同样裁成菱形并放大 */
+/* 技能详情头：图标同样裁成菱形，100% 顶到外框顶点上 */
 .detail-head__frame[data-kind='perk'] img {
-  width: 96%;
-  height: 96%;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
-/* 配件详情头：同步放大 */
+/* 配件详情头：与列表格保持同一档（92%） */
 .detail-head__frame[data-kind='addon'] img {
-  width: 84%;
-  height: 84%;
+  width: 92%;
+  height: 92%;
 }
 
 .detail-head__txt {
