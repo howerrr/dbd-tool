@@ -624,11 +624,9 @@ export default function Browse() {
   const isEmpty = drilled && !contentLoading && ownerPerks.length === 0 && addons.length === 0;
 
   /**
-   * 搜索框提示词。
-   * 角色名不再塞进提示词 —— 它以**固定 chip** 的形式钉在放大镜后面
-   * （见 SearchBar 的 `scope`，跟随阵营配色），提示词只留「搜什么」。
-   * 杀手有配件分区、逃生者没有，所以这一句跟着阵营走。
-   * 总览页没有范围，仍然是「角色 + 技能 + 配件 + 效果」的通用提示词。
+   * 搜索框提示词。提示词只写「能搜什么」，**不拼范围**：
+   * 范围由放大镜后面那个固定 chip 表示（见下面的 `searchScope`）。
+   * 杀手有配件分区、逃生者没有，所以这句跟着阵营走。
    */
   const searchPlaceholder = useMemo(() => {
     if (!drilled) {
@@ -637,12 +635,20 @@ export default function Browse() {
     return side === 'killer' ? '搜技能、配件或效果' : '搜技能或效果';
   }, [drilled, side]);
 
+  /**
+   * 搜索范围（钉在放大镜后面的那个 chip）：
+   *   角色页 → 角色名
+   *   概览页 → 「杀手」/「人类」
+   * 两者都吃 `--accent`，所以颜色自动跟着阵营（杀手血红、人类雾蓝）。
+   */
+  const searchScope = drilled ? (owner?.name ?? null) : SIDE_LABEL[side].cn;
+
   return (
     <div className="app" data-sheet={sheetEntry ? 'open' : 'closed'}>
       {searchOpen ? (
         <SearchBar
           placeholder={searchPlaceholder}
-          scope={drilled ? (owner?.name ?? null) : null}
+          scope={searchScope}
           chips={availableChips}
           activeChips={activeChips}
           onToggleChip={(term) =>
