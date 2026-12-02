@@ -625,16 +625,16 @@ export default function Browse() {
 
   /**
    * 搜索框提示词。
-   * 角色页不再把角色名塞进提示词 —— 那个名字以**固定 chip** 的形式钉在放大镜后面
-   * （见 SearchBar 的 `scope`，跟随阵营配色），提示词就只剩「搜技能或效果」，
-   * 这样提示词短、不随角色名长短跳动，输入区也更宽。
-   * 总览页没有范围，仍然是通用提示词。
+   * 角色名不再塞进提示词 —— 它以**固定 chip** 的形式钉在放大镜后面
+   * （见 SearchBar 的 `scope`，跟随阵营配色），提示词只留「搜什么」。
+   * 杀手有配件分区、逃生者没有，所以这一句跟着阵营走。
+   * 总览页没有范围，仍然是「角色 + 技能 + 配件 + 效果」的通用提示词。
    */
   const searchPlaceholder = useMemo(() => {
     if (!drilled) {
       return side === 'killer' ? '搜角色、技能、配件或效果' : '搜角色、技能或效果';
     }
-    return '搜技能或效果';
+    return side === 'killer' ? '搜技能、配件或效果' : '搜技能或效果';
   }, [drilled, side]);
 
   return (
