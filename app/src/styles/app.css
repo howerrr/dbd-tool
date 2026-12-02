@@ -534,14 +534,17 @@ button {
   background: var(--elev1);
 }
 
-/* 条目结果：技能用菱形、配件用正方形，保持与图标格一致 */
+/* 条目结果：技能用菱形、配件用正方形，保持与图标格一致。
+   尺寸 46px —— 和角色结果的缩略图**等高**（角色缩略 38 宽，按 198:241 的比例约 46 高），
+   否则同一份搜索结果里，角色条目比技能/配件条目矮一截（40 + 20 = 60 vs 46 + 20 = 66），
+   一列下来高高低低很难看。 */
 .res__shape {
   position: relative;
   display: grid;
   place-items: center;
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: 46px;
+  height: 46px;
   color: var(--ink-faint);
 }
 .res__shape svg {
