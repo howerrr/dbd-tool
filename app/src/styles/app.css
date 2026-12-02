@@ -177,6 +177,33 @@ button {
   overflow: hidden;
 }
 
+/**
+ * 搜索态：**结果区自己滚，`.main` 一动不动**。
+ *
+ * 为什么不能让它跟着 `.main` 滚：从角色页/总览打开搜索、在结果里往下翻，
+ * 关掉搜索回去时 `.main` 的 scrollTop 已经被带到底部，于是「返回后角色页也滚到底了」。
+ * 之前靠 `beforeSearchScroll` 记录/还原滚动位置来兜，但只要滚动发生在同一个容器里，
+ * 任何一条返回路径漏掉还原就会露馅。
+ * 现在把滚动**物理隔离**：`.main` 在这一态直接 `overflow: hidden`，
+ * 滚动发生在 `.results` 自己身上，`.main` 的 scrollTop 全程不变 —— 返回时天然在原位。
+ *
+ * 桌面端的结果区就是那张卡片，所以「滚动在卡片上完成」也是这条规则的副产物。
+ */
+.app[data-search='open'] .main {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.app[data-search='open'] .main > * {
+  flex: none;
+}
+.app[data-search='open'] .results {
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 /* ---------- 角色总览：6 列竖长方形头像，无名字 ---------- */
 .chargrid {
   display: grid;
@@ -1319,70 +1346,85 @@ button {
     gap: 14px 10px;
     padding: 18px 18px 22px;
   }
-  /* 技能 / 配件：**同一套格子尺寸**（固定 104px），整行用 space-around 均匀铺开。
-     之前两块区域的排法完全不同 ——
-       技能：3 个 104px 贴在左边，右侧空出一大片；
-       配件：minmax(96px, 1fr) 随栏宽拉伸，格子能从 96 涨到 130。
-     于是同一页里「技能」和「配件」的格子宽度、对齐方式都对不上，看着像两个版本的界面。
-     注意用 `auto-fit` 而不是 `auto-fill`：auto-fill 会把空格子也算进轨道，
-     space-around 会按「空格子 + 有内容格子」一起平分，3 条技能就又被挤到左边了。 */
-  .grid--perk,
-  .grid--addon {
-    grid-template-columns: repeat(auto-fit, 104px);
-    justify-content: space-around;
-  }
+  /* 技能 / 配件：保持移动端那套排法，桌面只放大格子尺寸（左对齐）。
+     技能永远只有 3 条，auto-fit + 1fr 会让它们各撑到 1/3 屏宽（菱形变巨幅），
+     所以用固定列宽 + 左对齐。 */
   .grid--perk {
+    grid-template-columns: repeat(auto-fill, 104px);
+    justify-content: start;
     gap: 16px 12px;
   }
   .grid--addon {
-    gap: 14px 12px;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 14px 10px;
   }
-  /* ---------- 桌面端「一栏内容」的统一宽度 ----------
-     技能列表、配件列表、搜索结果共用这一栏，页面上所有列表的左右边缘因此对齐。
-     拖窗口时它也不变（固定值），只有窄到放不下时才退成 100% - 36px。 */
+  .sect {
+    padding: 0 18px;
+  }
+  /* 搜索态：卡片上方留 14px 呼吸。
+     用 .main 的 padding 而不是 .results 的 margin ——
+     .results 的 max-height: 100% 是按父容器的**内容盒**算的，
+     若用 margin 抵出 14px，卡片底部就会被裁掉一截。 */
+  .app[data-search='open'] .main {
+    padding-top: 14px;
+  }
+
+  /* ---------- 搜索结果那一栏的固定宽度 ----------
+     卡片流用它，拖窗口时宽度不变（只有窄到放不下才退成 100% - 36px）。 */
   :root {
     --list-w: 1120px;
   }
-  .sect {
-    width: min(var(--list-w), calc(100% - 36px));
-    margin-inline: auto;
-    padding: 0;
-  }
 
-  /* 3. 结果列表：和技能/配件列表共用 `--list-w` 那一栏，左右边缘对齐。
-        桌面视距比手机远，条目整体放大一档，否则图标和标题都看不太清：
-          缩略 40 → 54px（角色卡 38 → 50px，右侧技能缩略 34 → 42px）
-          标题 13.5 → 18px、副标题 11 → 13.5px
-        并且做成**一张卡片**：圆角容器 + 行间分隔线 + 悬停时行底提亮配一道阵营色细条。
-        之前是一列只有下边框的裸行、浮在页面中间，像一段没写完的表格。
-        行高 = 缩略高 + 上下 padding，整行约 89px —— 一屏能看 7 条左右。 */
+  /* 搜索结果：**卡片流**。每条结果是一张固定宽度的小卡，
+     整行用 space-around 均分，宽屏一排 3 张。
+     角色结果和条目结果共用同一个卡宽，所以两类列表的宽度是一致的。
+     内容一多就在这张卡片内部滚动（见「搜索态：结果区自己滚」那一节）。 */
   .results {
     width: min(var(--list-w), calc(100% - 36px));
-    margin-inline: auto;
-    margin-top: 14px;
-    padding: 0;
+    margin: 0 auto;
+    padding: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    justify-content: space-around;
+    gap: 12px;
     border: 1px solid var(--line2);
     border-radius: 12px;
     background: var(--elev1);
-    overflow: hidden; /* 首/末行的方角被圆角裁掉 */
     box-shadow: 0 14px 40px rgba(0, 0, 0, 0.34);
   }
   .res {
-    gap: 16px;
-    padding: 14px 20px;
-    border-bottom: 1px solid var(--line);
+    flex: 0 0 336px;
+    max-width: 100%;
+    gap: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--elev2);
+    transition:
+      background 0.16s ease,
+      border-color 0.16s ease,
+      transform 0.16s ease;
   }
-  .res:last-child {
-    border-bottom: 0;
-  }
-  /* 卡片里的按下态：--elev1 和卡片底同色，不提亮就完全没有反馈 */
+  /* 卡片里的按下态：--elev2 是卡片底，不提亮就完全没有反馈 */
   .res:active {
     background: var(--elev3);
+    transform: scale(0.99);
   }
-  /* 结果被截断的提示：贴着卡片底部的注脚，用一条分隔线与最后一行分开 */
+  /* 「还有 N 条未显示」与空态占满一整行，不参与卡片流 */
+  .results__more,
+  .results__empty {
+    flex: 1 0 100%;
+  }
+  .results__empty {
+    border: 0;
+    background: none;
+  }
+  /* 「还有 N 条未显示」：卡片流里它独占一整行，居中当注脚用 */
   .results__more {
-    padding: 12px 20px 14px;
-    border-top: 1px solid var(--line);
+    padding: 6px 0 2px;
+    border-top: 0;
+    font-size: 13px;
   }
   .res__shape {
     width: 54px;
@@ -1391,19 +1433,26 @@ button {
   .res__char {
     width: 50px;
   }
+  /* 卡片流里一条卡只有 336px：角色结果还要塞 3 个技能小菱形，
+     42px 会把标题挤没，所以缩到 26px —— 它是线索不是主角 */
   .res__mini {
-    width: 42px;
-    height: 42px;
+    width: 26px;
+    height: 26px;
   }
   .res__t {
     font-size: 18px;
     font-weight: 500; /* 深底上 18px 的常规字重偏软，提半档让标题立起来 */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
+  /* 副标题在窄卡里一定会超宽（「技能 · 非凡 · 某个很长的角色名」），
+     单行省略，保证每张卡高度一致 */
   .res__s {
     font-size: 13.5px;
-  }
-  .results__more {
-    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .results__empty-t {
     font-size: 16px;
@@ -1614,12 +1663,12 @@ button {
   .cell:hover .cell__nm {
     color: var(--ink);
   }
-  /* 搜索结果行：桌面端它是卡片里的一行，悬停 = 行底提亮 + 左缘一道阵营色细条。
-     手机上没有 hover（这段媒体查询本身就只在精确指针下生效），行为不变。
-     标题不再提亮：站内文字一律骨白（\(--ink\)），纯白在暗底上刺眼。 */
+  /* 搜索结果卡（桌面端卡片流里的一张）：悬停 = 底色提亮 + 边框透出阵营色 + 轻微上浮。
+     手机上没有 hover（这段媒体查询本身就只在精确指针下生效），行为不变。 */
   .res:not(:active):hover {
-    background: var(--elev2);
-    box-shadow: inset 2px 0 0 var(--accent);
+    background: var(--elev3);
+    border-color: var(--accent-ring);
+    transform: translateY(-1px);
   }
   .chip-btn:hover:not([aria-pressed='true']) {
     border-color: var(--line3);

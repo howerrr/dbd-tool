@@ -644,7 +644,13 @@ export default function Browse() {
   const searchScope = drilled ? (owner?.name ?? null) : SIDE_LABEL[side].cn;
 
   return (
-    <div className="app" data-sheet={sheetEntry ? 'open' : 'closed'}>
+    /* data-search：搜索态下把滚动从 .main 挪到 .results 自己身上，
+       否则在结果里翻到底、关掉搜索后原页面会被带到同一个滚动位置 */
+    <div
+      className="app"
+      data-sheet={sheetEntry ? 'open' : 'closed'}
+      data-search={searchOpen ? 'open' : 'closed'}
+    >
       {searchOpen ? (
         <SearchBar
           placeholder={searchPlaceholder}
