@@ -625,22 +625,24 @@ export default function Browse() {
 
   /**
    * 搜索框提示词。
-   * 角色页要带上角色名（「搜设陷者的技能、配件或效果」），比「这个角色」更有针对性；
-   * 角色数据还没到 / 非法 id 时退回「这个角色」。
+   * 角色页不再把角色名塞进提示词 —— 那个名字以**固定 chip** 的形式钉在放大镜后面
+   * （见 SearchBar 的 `scope`，跟随阵营配色），提示词就只剩「搜技能或效果」，
+   * 这样提示词短、不随角色名长短跳动，输入区也更宽。
+   * 总览页没有范围，仍然是通用提示词。
    */
   const searchPlaceholder = useMemo(() => {
     if (!drilled) {
       return side === 'killer' ? '搜角色、技能、配件或效果' : '搜角色、技能或效果';
     }
-    const who = owner?.name ?? '这个角色';
-    return side === 'killer' ? `搜${who}的技能、配件或效果` : `搜${who}的技能或效果`;
-  }, [drilled, owner, side]);
+    return '搜技能或效果';
+  }, [drilled, side]);
 
   return (
     <div className="app" data-sheet={sheetEntry ? 'open' : 'closed'}>
       {searchOpen ? (
         <SearchBar
           placeholder={searchPlaceholder}
+          scope={drilled ? (owner?.name ?? null) : null}
           chips={availableChips}
           activeChips={activeChips}
           onToggleChip={(term) =>

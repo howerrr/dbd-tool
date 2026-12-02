@@ -441,6 +441,21 @@ button {
   font-size: 14px;
   color: var(--ink-faint);
 }
+/* 固定的搜索范围（角色页的角色名）：钉在放大镜后面，用阵营强调色。
+   右侧一根 1px 细线把它和「真正输入的内容」分开 —— 否则读起来像已经输入的文字。 */
+.field__scope {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  padding-right: 9px;
+  margin-right: -1px;
+  border-right: 1px solid var(--line2);
+  color: var(--accent);
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .field input::-webkit-search-cancel-button {
   display: none;
 }

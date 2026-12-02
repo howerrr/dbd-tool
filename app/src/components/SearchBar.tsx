@@ -17,6 +17,11 @@ interface Props {
    * 默认 true；「从角色页返回并还原搜索态」时传 false。
    */
   autoFocus?: boolean;
+  /**
+   * 固定的搜索范围（角色页的当前角色名）。给了就钉在放大镜后面，
+   * 用阵营强调色显示；不给（总览页）就什么都不显示。
+   */
+  scope?: string | null;
 }
 
 /**
@@ -35,6 +40,7 @@ export function SearchBar({
   activeChips = [],
   onToggleChip,
   autoFocus = true,
+  scope = null,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -53,6 +59,13 @@ export function SearchBar({
         </button>
         <div className="field">
           <IconSearch />
+          {scope && (
+            /* 当前搜索范围（角色名）钉在放大镜后面，用阵营强调色：
+               杀手血红 / 人类雾蓝。它不在输入框里，也不受输入内容影响。 */
+            <span className="field__scope" title={scope}>
+              {scope}
+            </span>
+          )}
           <input
             ref={inputRef}
             type="search"
