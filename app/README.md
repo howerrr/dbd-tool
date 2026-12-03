@@ -413,23 +413,11 @@ wiki 只提供 PNG，1300 张透明图合计 **20.7MB**。杀手总览一次要�
 | 内容 | 来源 |
 |---|---|
 | 中文名称 + 正文描述 | 迷雾笔记 `killer-addons.site.json` 每个模块的 `power`（已含中文正文与数值） |
-| 英文名 + 图标 | dbd wiki 的 `Powers` 页（每个杀手一个 tabber），图标 `IconPowers_*.png` → WebP |
-| **补充数值** | 从 wiki 的 power 段落里抽「标签 + 数值」行 |
+| 英文名 + 图标 | dbd wiki，图标 `IconPowers_*.png` / `T_UI_iconPowers_*.png` → WebP |
 
-**补充数值**举例（抽屉底部「数值」块）：
-
-```
-捕兽夹：2 Bear Traps · 8 Disarmed Bear Traps · Haste +7.5%
-恶魔附身：Slower Movement speed 4.2 m/s · Smaller Terror Radius 16 米 · Default Vaulting time 1.7 秒 …
-```
-
-⚠️ **标签保留英文原文**，只有单位换成中文（秒/米/%）。理由和站内其他中文一样：
-官方中文只能从游戏里抄，不能自己翻。将来拿到游戏内中文，直接改
-`import-powers.mjs` 里 `numbers` 的产出或手改对应 JSON 即可。
-
-抽取规则在 `extractNumbers()` 里，只认 wiki 最常见的几种句式
-（`<标签> of <数值><单位>`、`<数值>% <标签>`、`<数值> <大写名词短语>`），
-全大写小标题（`SPECIAL INTERACTION:` / `MODE:` / `ABILITY:`）会先断开再逐句扫，最多留 10 行。
+> 曾经试过从 wiki 的 `Powers` 页额外抽一批「标签 + 数值」行（`Terror Radius 16 米`
+> 这种），但因为标签只能是英文、和中文正文混排不好看，已经**去掉**了。
+> 能力页要补数值的话，直接改对应 JSON 的 `description` 更干净。
 
 ## 已知数据缺口
 

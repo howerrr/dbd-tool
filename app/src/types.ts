@@ -38,12 +38,6 @@ export interface Entry {
   glyph: number;
   confidence?: number;
   /**
-   * 仅 `power`（杀手能力）有：从 wiki 抽出来的「标签 + 数值」行，
-   * 比如 `Terror Radius 16 米`、`8 Disarmed Bear Traps`。
-   * 标签保留英文原文 —— 官方中文只能从游戏里抄，不自己翻。
-   */
-  numbers?: string[];
-  /**
    * 「版权到期」标记：授权到期的角色那三条技能，被 Behaviour 换名重发进了通用池。
    * 它们仍然挂在 `ownerId: 'universal'` 下，只是**排在普通通用技能后面**、
    * 单独起一个小标题（见 Browse 里的「版权到期技能」分区）。

@@ -145,19 +145,6 @@ export function DetailSheet({ entry, ownerName, preview = false, onClose }: Prop
                 )}
               </div>
 
-              {/* 能力的「补充数值」：从 wiki 抽出来的标签+数值行。
-                  标签保留英文原文（官方中文要从游戏里抄，不自己翻），数值带中文单位。 */}
-              {shown.numbers && shown.numbers.length > 0 && (
-                <div className="numbers">
-                  <div className="numbers__t">数值</div>
-                  <ul className="numbers__list">
-                    {shown.numbers.map((n) => (
-                      <li key={n}>{n}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
               {shown.flavor && <div className="flavor">{shown.flavor}</div>}
             </>
           )}
