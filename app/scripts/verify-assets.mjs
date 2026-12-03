@@ -141,17 +141,19 @@ console.log('\n[4] 数据一致性');
   const survivor = JSON.parse(fs.readFileSync(path.join(DIST, 'data/perks/survivor.json'), 'utf8'));
   const index = JSON.parse(fs.readFileSync(path.join(DIST, 'data/addons-index.json'), 'utf8'));
 
-  /* 「通用」是 id 为 universal 的伪角色（承载通用技能/配件），
-     它出现在角色网格里，但不该算进角色数 —— 顶栏显示的就是这个口径。 */
-  const realK = owners.owners.filter((o) => o.side === 'killer' && o.id !== 'universal').length;
-  const realS = owners.owners.filter((o) => o.side === 'survivor' && o.id !== 'universal').length;
-  const universalN = owners.owners.filter((o) => o.id === 'universal').length;
-  ok(`角色 ${realK + realS}（杀手 ${realK} / 人类 ${realS}），另有 ${universalN} 个「通用」伪条目`);
+  /* 伪条目（`pseudo: true`）——「通用」和「版权到期技能」：
+     它们出现在角色网格里、点进去也是普通页面，但不该算进角色数，
+     顶栏显示的就是这个口径。 */
+  const isPseudo = (o) => o.pseudo === true;
+  const realK = owners.owners.filter((o) => o.side === 'killer' && !isPseudo(o)).length;
+  const realS = owners.owners.filter((o) => o.side === 'survivor' && !isPseudo(o)).length;
+  const pseudoN = owners.owners.filter(isPseudo).length;
+  ok(`角色 ${realK + realS}（杀手 ${realK} / 人类 ${realS}），另有 ${pseudoN} 个伪条目（通用 / 版权到期技能）`);
   ok(`技能 ${killer.length + survivor.length}（杀手 ${killer.length} / 人类 ${survivor.length}）`);
 
-  // 每个非「通用」角色应该正好 3 个技能
+  // 每个真角色应该正好 3 个技能（伪条目几条都行）
   const badPerk = owners.owners.filter((o) => {
-    if (o.id === 'universal') return false;
+    if (isPseudo(o)) return false;
     const n = [...killer, ...survivor].filter((p) => p.ownerId === o.id).length;
     return n !== 3;
   });
@@ -188,9 +190,11 @@ console.log('\n[4] 数据一致性');
   const addonsNoIcon = [...index].filter((a) => !a.icon).length;
   ok(`图标覆盖：技能缺 ${perksNoIcon} / 配件缺 ${addonsNoIcon}`);
 
+  // 伪条目（通用 / 版权到期技能）没有抠图属正常，其余角色必须都有
   const avatars = owners.owners.filter((o) => o.avatar).length;
-  if (avatars < owners.owners.length - 2) bad(`只有 ${avatars}/${owners.owners.length} 位角色有人像`);
-  else ok(`人像 ${avatars}/${owners.owners.length}（「通用」无抠图属正常）`);
+  const needAvatar = owners.owners.filter((o) => !isPseudo(o)).length;
+  if (avatars < needAvatar) bad(`只有 ${avatars}/${needAvatar} 位角色有人像`);
+  else ok(`人像 ${avatars}/${owners.owners.length}（伪条目「通用 / 版权到期技能」无抠图属正常）`);
 }
 
 /* ---------- 5. 部署元文件 ---------- */

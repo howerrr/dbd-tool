@@ -257,13 +257,10 @@ export default function Browse() {
 
   /**
    * 顶栏显示的角色数。
-   * 「通用」是一个 id 为 universal 的伪角色（承载通用技能/配件），
-   * 它会出现在角色网格里，但**不该计入角色数** —— 否则杀手 45、人类 54 会各多算一个。
+   * 伪条目（「通用」「版权到期技能」）会出现在角色网格里，但**不该计入角色数** ——
+   * 否则杀手 45、人类 55 会各多算两个。判据是数据里的 `pseudo` 标记。
    */
-  const ownerCount = useMemo(
-    () => owners.filter((o) => o.id !== 'universal').length,
-    [owners],
-  );
+  const ownerCount = useMemo(() => owners.filter((o) => !o.pseudo).length, [owners]);
 
   const owner: Owner | null = useMemo(
     () => (ownerId ? (owners.find((o) => o.id === ownerId) ?? null) : null),

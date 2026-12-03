@@ -5,7 +5,7 @@ export type Kind = 'perk' | 'addon';
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'very-rare' | 'ultra';
 
 export interface Owner {
-  /** 'universal' | 'k-01' … —— 阶段 B 换成正式 slug */
+  /** 'universal' | 'expired-k' | 'k-01' … —— 阶段 B 换成正式 slug */
   id: string;
   side: Side;
   name: string;
@@ -13,6 +13,11 @@ export interface Owner {
   /** 头像图片路径；为 null 时用名字首字做占位 */
   avatar: string | null;
   counts: { perk: number; addon: number };
+  /**
+   * 伪条目（「通用」「版权到期技能」）：出现在角色网格里、点进去也是普通页面，
+   * 但**不算角色数**，也不参与「每个角色正好 3 个技能」这类校验。
+   */
+  pseudo?: boolean;
   /** 构建期算好的检索字段，运行时零成本 */
   pinyin?: string;
   initials?: string;
