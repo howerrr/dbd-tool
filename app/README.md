@@ -438,10 +438,18 @@ wiki 只提供 PNG，1300 张透明图合计 **20.7MB**。杀手总览一次要�
   `File:` 命名空间
 
 **迈克尔·迈尔斯的 3 个技能**：
-源数据把他这三个技能归到了「通用」，导致他的技能分区是空的。
-现在 `scripts/import-dbd.mjs` 里的 `OWNER_PERK_ALIASES` 会把
-**留到最后 / 玩弄掌间 / 优胜劣汰** 复制一份挂回他身上：
-既保留它们在通用池里的存在（所有杀手都能用），也让迈尔斯页面完整。
+源数据把他这三个技能归到了「通用」（下架后换名重发），导致他的技能分区是空的。
+`scripts/import-dbd.mjs` 的 `OWNER_PERK_ALIASES` 会先复制一份挂回他身上，
+`scripts/patch-expired-perks.mjs` 再把这 3 条**改成有版权版**的名字与图标（按 wiki）：
+
+| 角色页（有版权版） | 通用池（无版权版） | 图标 |
+|---|---|---|
+| 把最好的留在最后 Save the Best for Last | 留到最后 Keep Them Waiting | `IconPerks_saveTheBestForLast` |
+| 戏耍食物 Play With Your Food | 玩弄掌间 See How They Run | `IconPerks_playWithYourFood`（两版共用） |
+| 湮灭之光 Dying Light | 优胜劣汰 Cull the Weak | `IconPerks_dyingLight`（两版共用） |
+
+于是同一效果的两套名字在站内都能搜到：搜「把最好的留在最后」进迈尔斯页，
+搜「留到最后」进通用页的「版权到期技能」段。
 杀手技能总数因此是 **157**（13 普通通用 + 9 版权到期 + 45×3）。
 
 **「通用」有 1 个配件**（枯萎血清，黎明鬼祟活动期间所有杀手可用）。

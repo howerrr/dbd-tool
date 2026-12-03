@@ -215,6 +215,36 @@ async function ensureIcon(sourceKey, titleEn) {
   return `/icons/${webpName}`;
 }
 
+/**
+ * 迈尔斯**角色页**那三条（有版权版）——名字、英文名、图标都按 wiki。
+ * 之前它们是从通用池 alias 过来的（挂的是无版权版的名字 `Keep Them Waiting` 等 + noLicense 图标），
+ * 现在改回原版：中文名按站内口径，英文名与图标取 wiki 上有版权版的页面。
+ *
+ *   把最好的留在最后 Save the Best for Last   （通用池：留到最后 Keep Them Waiting）
+ *   戏耍食物       Play With Your Food        （通用池：玩弄掌间 See How They Run）
+ *   湮灭之光       Dying Light                （通用池：优胜劣汰 Cull the Weak）
+ */
+const MYERS_LICENSED = [
+  {
+    formerEn: 'Keep Them Waiting',
+    title: '把最好的留在最后',
+    titleEn: 'Save the Best for Last',
+    icon: 'IconPerks_saveTheBestForLast.png',
+  },
+  {
+    formerEn: 'See How They Run',
+    title: '戏耍食物',
+    titleEn: 'Play With Your Food',
+    icon: 'IconPerks_playWithYourFood.png',
+  },
+  {
+    formerEn: 'Cull the Weak',
+    title: '湮灭之光',
+    titleEn: 'Dying Light',
+    icon: 'IconPerks_dyingLight.png',
+  },
+];
+
 /* ---------- 1. 拉源头数据 ---------- */
 console.log('=== 1. 迷雾笔记 perks.site.json ===');
 const src = await (await fetch(SRC, { headers: UA, signal: AbortSignal.timeout(60000) })).json();
@@ -354,5 +384,31 @@ for (const o of ownersFile.owners) {
   console.log(`  ${o.name}（${o.side}）= ${o.counts.perk} 条`);
 }
 write('owners.json', ownersFile);
+
+/* ---------- 4. 迈尔斯角色页那三条：改回有版权版的名字与图标 ---------- */
+console.log('\n=== 4. 迈尔斯角色页（有版权版） ===');
+{
+  const file = 'perks/killer.json';
+  const perks = read(file);
+  for (const item of MYERS_LICENSED) {
+    const local = perks.find(
+      (p) => p.ownerId === 'k-05' && (p.titleEn === item.formerEn || p.titleEn === item.titleEn || p.title === item.title),
+    );
+    if (!local) {
+      console.log(`  ⚠️ 迈尔斯页面找不到「${item.formerEn}」`);
+      continue;
+    }
+    const iconPath = await ensureIcon(item.icon, item.titleEn);
+    local.title = item.title;
+    local.titleEn = item.titleEn;
+    if (iconPath) local.icon = iconPath;
+    delete local.expired;
+    const k = keys(item.title);
+    local.pinyin = k.pinyin;
+    local.initials = k.initials;
+    console.log(`  ${item.formerEn} → ${item.title}（${item.titleEn}）| 图标 ${local.icon}`);
+  }
+  write(file, perks);
+}
 
 console.log('\n完成。记得跑 npm run check。');
