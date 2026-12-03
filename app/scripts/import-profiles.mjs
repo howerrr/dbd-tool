@@ -185,51 +185,6 @@ async function searchSurvivorIcon(...words) {
   return null;
 }
 
-/**
- * 把成就徽章的**背景色抠掉**，做成透明图。
- * 徽章是「深棕/黑底 + 明亮图案」，所以按「与边框底色的色差」做软边抠图：
- * 差值 ≤ LO 全透明、≥ HI 全不透明，中间线性过渡。
- */
-async function badgeWithoutBackground(srcWebpPath) {
-  const dest = path.join(ICON_DIR, `${path.parse(srcWebpPath).name}_nobg.webp`);
-  if (fs.existsSync(dest)) return `/icons/${path.basename(dest)}`;
-  const { data, info } = await sharp(srcWebpPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const W = info.width;
-  const H = info.height;
-
-  const samples = [];
-  for (let x = 0; x < W; x++) {
-    for (const y of [0, H - 1]) {
-      const i = (y * W + x) * 4;
-      samples.push([data[i], data[i + 1], data[i + 2]]);
-    }
-  }
-  const med = (k) => samples.map((s) => s[k]).sort((a, b) => a - b)[Math.floor(samples.length / 2)];
-  const bg = [med(0), med(1), med(2)];
-
-  const LO = 18;
-  const HI = 48;
-  for (let p = 0; p < W * H; p++) {
-    const i = p * 4;
-    const d = Math.max(
-      Math.abs(data[i] - bg[0]),
-      Math.abs(data[i + 1] - bg[1]),
-      Math.abs(data[i + 2] - bg[2]),
-    );
-    const a = d <= LO ? 0 : d >= HI ? 1 : (d - LO) / (HI - LO);
-    data[i + 3] = Math.round(data[i + 3] * a);
-  }
-
-  const webp = await sharp(data, { raw: { width: W, height: H, channels: 4 } })
-    .trim()
-    .resize(240, 240, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .extend({ top: 8, bottom: 8, left: 8, right: 8, background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .webp(WEBP_OPTIONS)
-    .toBuffer();
-  fs.writeFileSync(dest, webp);
-  console.log(`  (抠底) ${path.basename(dest)} ${(webp.length / 1024).toFixed(1)}KB`);
-  return `/icons/${path.basename(dest)}`;
-}
 
 /**
  * 从页面的图片列表里挑**透明角色图标** `Survivor<名字>.png`。
@@ -273,7 +228,7 @@ async function ensureIcon(fileName, ownerId) {
     action: 'query',
     prop: 'imageinfo',
     iiprop: 'url',
-    iiurlwidth: '128',
+    iiurlwidth: '256',
     titles: `File:${fileName}`,
   });
   const p = j.query?.pages?.[0];
@@ -285,7 +240,7 @@ async function ensureIcon(fileName, ownerId) {
     const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(60000) });
     if (!r.ok) return null;
     const webp = await sharp(Buffer.from(await r.arrayBuffer()), { failOn: 'none' })
-      .resize(128, 128, { fit: 'cover' })
+      .resize(256, 256, { fit: 'inside' })
       .webp(WEBP_OPTIONS)
       .toBuffer();
     fs.writeFileSync(dest, webp);
@@ -294,6 +249,119 @@ async function ensureIcon(fileName, ownerId) {
   }
   void ownerId;
   return `/icons/${webpName}`;
+}
+
+/**
+ * 图标归一化：**裁掉透明留白，再把内容等比放大到 240×240，四周补 8px**
+ * （最终 256×256）。
+ *
+ * 为什么必须做：wiki 上各种透明图的留白比例差得很远 —— 有的主体顶满画布、
+ * 有的只有画布一半（在 96px 的格子里就显小一圈）。统一按「内容占比」缩放之后，
+ * 55 张在卡片里的视觉大小才一致。
+ *
+ * 幂等：已经归一化过的图再跑一次结果不变（先 trim 掉补的 8px，再放大回 240）。
+ */
+async function normalizeIcon(iconPath) {
+  const file = path.join('public', iconPath.replace(/^\//, ''));
+  if (!fs.existsSync(file)) return;
+  // ⚠️ Windows 上 libvips 会按内存映射持有输入文件，直接往同一路径写会失败，
+  // 所以先读进 Buffer，再写临时文件、最后原子替换。
+  const buf = fs.readFileSync(file);
+  const meta = await sharp(buf).metadata();
+  if (meta.width === 256 && meta.height === 256) {
+    const trimmed = await sharp(buf).trim({ threshold: 1 }).toBuffer();
+    const m2 = await sharp(trimmed).metadata();
+    if (m2.width === 240 && m2.height === 240) return; // 已经是我们的规格
+  }
+  const webp = await sharp(buf)
+    .ensureAlpha()
+    .trim({ threshold: 1 })
+    .resize(240, 240, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .extend({ top: 8, bottom: 8, left: 8, right: 8, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .webp(WEBP_OPTIONS)
+    .toBuffer();
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, webp);
+  fs.renameSync(tmp, file);
+  console.log(`  (归一化) ${path.basename(file)} ${(webp.length / 1024).toFixed(1)}KB`);
+}
+
+/**
+ * 把成就徽章的**背景抠掉**。
+ * 之前只按色差抠，边缘那圈深棕没清干净；现在先用**从边框出发的洪泛填充**
+ * 把与背景连通的整片区域吃掉（这样徽章内部的深色不会被误伤），
+ * 再对边界做软边过渡。
+ */
+async function badgeWithoutBackground(badgeWebpPath) {
+  const dest = path.join(ICON_DIR, `${path.parse(badgeWebpPath).name}_nobg.webp`);
+  const { data, info } = await sharp(badgeWebpPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const W = info.width;
+  const H = info.height;
+
+  // 底色 = 边框一圈像素的中位色
+  const samples = [];
+  for (let x = 0; x < W; x++) {
+    for (const y of [0, H - 1]) {
+      const i = (y * W + x) * 4;
+      samples.push([data[i], data[i + 1], data[i + 2]]);
+    }
+  }
+  const med = (k) => samples.map((s) => s[k]).sort((a, b) => a - b)[Math.floor(samples.length / 2)];
+  const bg = [med(0), med(1), med(2)];
+  const dist = (i) =>
+    Math.max(Math.abs(data[i] - bg[0]), Math.abs(data[i + 1] - bg[1]), Math.abs(data[i + 2] - bg[2]));
+
+  // 1) 洪泛填充：从四边出发，把「与底色足够接近」且连通的像素标为背景
+  const TOL = 44;
+  const isBg = new Uint8Array(W * H);
+  const stack = [];
+  const push = (x, y) => {
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    const p = y * W + x;
+    if (isBg[p]) return;
+    if (dist(p * 4) > TOL) return;
+    isBg[p] = 1;
+    stack.push(p);
+  };
+  for (let x = 0; x < W; x++) {
+    push(x, 0);
+    push(x, H - 1);
+  }
+  for (let y = 0; y < H; y++) {
+    push(0, y);
+    push(W - 1, y);
+  }
+  while (stack.length) {
+    const p = stack.pop();
+    const x = p % W;
+    const y = (p - x) / W;
+    push(x + 1, y);
+    push(x - 1, y);
+    push(x, y + 1);
+    push(x, y - 1);
+  }
+
+  // 2) 落 alpha：背景像素全透明；非背景里靠近底色的（孤立暗点）也给软边
+  for (let p = 0; p < W * H; p++) {
+    const i = p * 4;
+    if (isBg[p]) {
+      data[i + 3] = 0;
+      continue;
+    }
+    const d = dist(i);
+    const a = d <= 14 ? 0.25 : d >= 40 ? 1 : 0.25 + (0.75 * (d - 14)) / 26;
+    data[i + 3] = Math.round(data[i + 3] * a);
+  }
+
+  const webp = await sharp(data, { raw: { width: W, height: H, channels: 4 } })
+    .trim({ threshold: 1 })
+    .resize(240, 240, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .extend({ top: 8, bottom: 8, left: 8, right: 8, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .webp(WEBP_OPTIONS)
+    .toBuffer();
+  fs.writeFileSync(dest, webp);
+  console.log(`  (抠底) ${path.basename(dest)} ${(webp.length / 1024).toFixed(1)}KB`);
+  return `/icons/${path.basename(dest)}`;
 }
 
 const zh = fs.existsSync(ZH_PATH) ? JSON.parse(fs.readFileSync(ZH_PATH, 'utf8')) : {};
@@ -358,6 +426,9 @@ for (const o of survivors) {
     }
   }
   if (!icon) noIcon++;
+
+  // 无条件归一化：裁透明留白 → 内容放大到 240 → 四周补 8px（最终 256 见方）
+  if (icon && !/_nobg\.webp$/.test(icon)) await normalizeIcon(icon);
 
   // 中文：profile-zh.json 里可以是字符串（一段）或数组（两段）
   const zhRaw = zh[o.id] ?? null;
