@@ -426,9 +426,9 @@ wiki 只提供 PNG，1300 张透明图合计 **20.7MB**。杀手总览一次要�
 | 天灾钩子：痛苦礼物 Scourge Hook: Gift of Pain | 天灾钩子：流泪伤口 Scourge Hook: Weeping Wounds | `IconPerks_scourgeHookWeepingWounds` |
 | 死锁 Deadlock | 无限制 No Holds Barred | `IconPerks_NoHoldsBarred` |
 
-⚠️ 其中两条的**正文按 wiki 当前数值重写**：流泪伤口现在是「出血 90 秒 + 首次治疗满血后治疗/修理
--16%」（角色页那份旧文案还写着「重伤 90 秒」），无限制补上了「封锁发电机气场白色高亮」。
-另外这三条**不带 `flavor`** —— 风味文本是挂在「钉子头」名下的署名，无版权版不该有。
+⚠️ 这三条**不带 `flavor`** —— 风味文本是挂在「钉子头」名下的署名，无版权版不该有；
+**正文（description）直接用角色页那份有版权版的文案**（`usePageDescription`），
+效果一模一样，不按 wiki 英文自己重写。
 
 - 拆完：「通用」= 杀手 13 普通 + 9 退役、人类 14 普通 + 3 退役（顶栏仍是 45 / 55，
   `pseudo: true` 让伪条目不计入角色数，`verify-assets` 的「正好 3 个技能」「人人有人像」也据此跳过）

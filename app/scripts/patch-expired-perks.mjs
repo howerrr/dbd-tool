@@ -44,15 +44,15 @@ function keys(text) {
 }
 
 /**
- * 地狱修士三条的「无版权版本」——wiki 上已有独立页面（英文名 + 图标 + 描述都在），
- * 中文名按站内口径定，效果与角色页那三条一致，所以描述沿用同一套措辞。
+ * 地狱修士三条的「无版权版本」——wiki 上已有独立页面（英文名 + 图标都在），
+ * 中文名按站内口径定。
  *
  *   Hex: Plaything            → 厄咒：命运眷顾（Hex: Fortune's Fool，图标复用原图）
  *   Scourge Hook: Gift of Pain→ 天灾钩子：流泪伤口（Scourge Hook: Weeping Wounds）
  *   Deadlock                  → 无限制（No Holds Barred）
  *
- * ⚠️ 这两条的正文按 wiki 当前版本的数值重写（出血 90 秒 / 封锁 25 秒 / 气场白色高亮 /
- * 治疗与修理 -16%），角色页那份是旧文案（还带「重伤」）。等游戏内中文原文到手可以直接替换。
+ * 正文（description）**用角色页那份有版权版的文案**（`usePageDescription`）——
+ * 效果完全一样，没必要按 wiki 英文自己重写一遍。
  * `flavor` 一律清掉 —— 那是挂在「钉子头」这个角色名下的署名，无版权版不该带。
  */
 const PINHEAD = [
@@ -74,19 +74,14 @@ const PINHEAD = [
     title: '天灾钩子：流泪伤口',
     titleEn: 'Scourge Hook: Weeping Wounds',
     icon: 'IconPerks_scourgeHookWeepingWounds.png',
-    description: [
-      '对局开始时，随机4处钩子将变为天灾钩子，其气场以白色高亮显示。',
-      '每当有逃生者从天灾钩子上被解救时：',
-      '·该逃生者受到出血状态影响，持续90秒。',
-      '·该逃生者首次被治疗至满血后，直到再次以任何方式受伤之前，治疗与修理速度减慢16%。',
-    ],
+    usePageDescription: true,
   },
   {
     srcTitle: '死锁',
     title: '无限制',
     titleEn: 'No Holds Barred',
     icon: 'IconPerks_NoHoldsBarred.png',
-    description: ['每当一台发电机修理完成时，修理进度最高的发电机将被封锁25秒，其气场以白色高亮显示。'],
+    usePageDescription: true,
   },
 ];
 
@@ -298,6 +293,13 @@ for (const [side, list] of Object.entries(EXPIRED)) {
       row.titleEn = ov.titleEn;
       if (iconPath) row.icon = iconPath;
       if (ov.description) row.description = ov.description;
+      else if (ov.usePageDescription) {
+        // 正文用角色页那份有版权版的文案（效果一样，不用按 wiki 英文重写）
+        // ⚠️ 源标题挂在 override 上（`ov.srcTitle`），item 上的 `title` 只是查找用的旧名
+        const srcTitle = ov.srcTitle ?? item.title;
+        const pageRow = perks.find((p) => p.ownerId === item.ownerId && p.title === srcTitle);
+        if (pageRow) row.description = pageRow.description;
+      }
       delete row.flavor;
       const k = keys(ov.title);
       row.pinyin = k.pinyin;
