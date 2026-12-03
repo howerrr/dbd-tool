@@ -44,9 +44,57 @@ function keys(text) {
 }
 
 /**
+ * 地狱修士三条的「无版权版本」——wiki 上已有独立页面（英文名 + 图标 + 描述都在），
+ * 中文名按站内口径定，效果与角色页那三条一致，所以描述沿用同一套措辞。
+ *
+ *   Hex: Plaything            → 厄咒：命运眷顾（Hex: Fortune's Fool，图标复用原图）
+ *   Scourge Hook: Gift of Pain→ 天灾钩子：流泪伤口（Scourge Hook: Weeping Wounds）
+ *   Deadlock                  → 无限制（No Holds Barred）
+ *
+ * ⚠️ 这两条的正文按 wiki 当前版本的数值重写（出血 90 秒 / 封锁 25 秒 / 气场白色高亮 /
+ * 治疗与修理 -16%），角色页那份是旧文案（还带「重伤」）。等游戏内中文原文到手可以直接替换。
+ * `flavor` 一律清掉 —— 那是挂在「钉子头」这个角色名下的署名，无版权版不该带。
+ */
+const PINHEAD = [
+  {
+    srcTitle: '厄咒：玩物',
+    title: '厄咒：命运眷顾',
+    titleEn: "Hex: Fortune's Fool",
+    icon: 'IconPerks_hexPlaything.png',
+    description: [
+      '每名逃生者首次被钩住时，该逃生者会受到诅咒，一处晦暗图腾将被点亮。',
+      '在接下来的90秒内，厄咒图腾对其他逃生者不可见。',
+      '受到诅咒的逃生者：',
+      '·受到浑然不觉状态影响。',
+      '·可以看到16米范围内厄咒图腾气场。',
+    ],
+  },
+  {
+    srcTitle: '天灾钩子：痛苦礼物',
+    title: '天灾钩子：流泪伤口',
+    titleEn: 'Scourge Hook: Weeping Wounds',
+    icon: 'IconPerks_scourgeHookWeepingWounds.png',
+    description: [
+      '对局开始时，随机4处钩子将变为天灾钩子，其气场以白色高亮显示。',
+      '每当有逃生者从天灾钩子上被解救时：',
+      '·该逃生者受到出血状态影响，持续90秒。',
+      '·该逃生者首次被治疗至满血后，直到再次以任何方式受伤之前，治疗与修理速度减慢16%。',
+    ],
+  },
+  {
+    srcTitle: '死锁',
+    title: '无限制',
+    titleEn: 'No Holds Barred',
+    icon: 'IconPerks_NoHoldsBarred.png',
+    description: ['每当一台发电机修理完成时，修理进度最高的发电机将被封锁25秒，其气场以白色高亮显示。'],
+  },
+];
+
+/**
  * 退役技能清单（顺序就是通用页里的展示顺序）。
  * `from` 说明它从哪儿来：'universal' = 源头已在通用池里（只需打标记 + 对齐名称/图标），
  * 'page' = 源头还没换名，从该角色页复制一份。`ownerId` 仅 'page' 需要。
+ * 带 `override` 的条目会按上面的 PINHEAD 表改名/换图标/换正文。
  */
 const EXPIRED = {
   killer: [
@@ -56,9 +104,13 @@ const EXPIRED = {
     { title: '厄咒：以眼还眼', from: 'universal' },
     { title: '一心一意', from: 'universal' },
     { title: '渐入佳境', from: 'universal' },
-    { title: '厄咒：玩物', from: 'page', ownerId: 'k-25', ownerName: '地狱修士' },
-    { title: '天灾钩子：痛苦礼物', from: 'page', ownerId: 'k-25', ownerName: '地狱修士' },
-    { title: '死锁', from: 'page', ownerId: 'k-25', ownerName: '地狱修士' },
+    ...PINHEAD.map((p) => ({
+      title: p.srcTitle,
+      from: 'page',
+      ownerId: 'k-25',
+      ownerName: '地狱修士',
+      override: p,
+    })),
   ],
   survivor: [
     { title: '活到最后', from: 'universal' },
@@ -180,33 +232,59 @@ for (const [side, list] of Object.entries(EXPIRED)) {
   }
 
   for (const item of list) {
+    const ov = item.override ?? null;
+    /** 这一条最终该叫什么（有 override 时以 override 为准） */
+    const targetTitle = ov?.title ?? item.title;
+    const targetTitleEn = ov?.titleEn ?? null;
+
     // 源头的「通用」版本（换名后的官方名称）
     const srcUniversal = src.perks.find(
-      (p) => p.owner === '通用' && p.side === side && p.title === item.title,
+      (p) => p.owner === '通用' && p.side === side && p.title === targetTitle,
     );
     const srcPage = item.from === 'page'
       ? src.perks.find((p) => p.owner === item.ownerName && p.title === item.title)
       : null;
     const source = srcUniversal ?? srcPage;
 
-    // 现有条目：优先找通用池里的，再找他页面上的
-    let local = perks.find((p) => p.ownerId === 'universal' && p.title === item.title);
+    // 现有条目：通用池里按「原名 / 新名 / 英文名」任一命中；再退回到他页面上那条
+    let local = perks.find(
+      (p) =>
+        p.ownerId === 'universal' &&
+        (p.title === item.title || p.title === targetTitle || (targetTitleEn && p.titleEn === targetTitleEn)),
+    );
     if (!local && item.from === 'page') {
       local = perks.find((p) => p.ownerId === item.ownerId && p.title === item.title);
     }
 
-    const iconPath = local?.icon ?? (await ensureIcon(source?.icon?.key, source?.icon?.name_en ?? local?.titleEn));
+    // 图标：override 指定了就按它取，否则沿用源头/本地
+    const iconPath = ov?.icon
+      ? await ensureIcon(ov.icon, ov.titleEn)
+      : (local?.icon ?? (await ensureIcon(source?.icon?.key, source?.icon?.name_en ?? local?.titleEn)));
+
+    /** 把 override 的字段写进条目（改名 / 换英文名 / 换图标 / 换正文 / 去掉 flavor） */
+    const applyOverride = (row) => {
+      if (!ov) return row;
+      row.title = ov.title;
+      row.titleEn = ov.titleEn;
+      if (iconPath) row.icon = iconPath;
+      if (ov.description) row.description = ov.description;
+      delete row.flavor;
+      const k = keys(ov.title);
+      row.pinyin = k.pinyin;
+      row.initials = k.initials;
+      return row;
+    };
 
     if (local && local.ownerId !== 'universal') {
       // 从角色页复制一份进通用池（角色页自己保留）
-      const copy = {
+      const copy = applyOverride({
         ...local,
-        id: `perk:${side}-expired-${clean(local.titleEn ?? local.title)}`,
+        id: `perk:${side}-expired-${clean(ov?.titleEn ?? local.titleEn ?? local.title)}`,
         ownerId: 'universal',
         expired: true,
-      };
+      });
       perks.push(copy);
-      console.log(`  复制进通用：${item.title}（来自 ${local.ownerId}）`);
+      console.log(`  复制进通用：${copy.title}（来自 ${local.ownerId}）`);
       continue;
     }
 
@@ -217,6 +295,7 @@ for (const [side, list] of Object.entries(EXPIRED)) {
         if (source.icon?.name_en) local.titleEn = source.icon.name_en;
       }
       if (iconPath) local.icon = iconPath;
+      applyOverride(local);
       // 拼音字段补/校正（拼音搜索要用）
       if (!local.pinyin || !local.initials) {
         const k = keys(local.title);
@@ -227,33 +306,36 @@ for (const [side, list] of Object.entries(EXPIRED)) {
     }
 
     // 本地没有 → 按源头新建到通用池
-    if (!source) {
+    if (!source && !ov) {
       console.log(`  ⚠️ 源头与本地都没有「${item.title}」`);
       continue;
     }
-    const k = keys(source.title);
-    perks.push({
-      id: `perk:${side}-${source.id}`,
+    const finalTitle = ov?.title ?? source.title;
+    const k = keys(finalTitle);
+    const row = {
+      id: `perk:${side}-${source?.id ?? `expired-${clean(finalTitle)}`}`,
       kind: 'perk',
       ownerId: 'universal',
-      title: source.title,
-      titleEn: source.icon?.name_en ?? null,
-      description: source.description ?? [],
-      ...(source.flavor ? { flavor: source.flavor } : {}),
+      title: finalTitle,
+      titleEn: ov?.titleEn ?? source?.icon?.name_en ?? null,
+      description: ov?.description ?? source?.description ?? [],
+      ...(source?.flavor && !ov ? { flavor: source.flavor } : {}),
       icon: iconPath,
       glyph: 0,
       confidence: 1,
-      source: `https://deadbydaylight.wiki.gg/wiki/${encodeURIComponent((source.icon?.name_en ?? source.title).replace(/ /g, '_'))}`,
-      pinyin: k.pinyin,
-      initials: k.initials,
+      source: `https://deadbydaylight.wiki.gg/wiki/${encodeURIComponent(((ov?.titleEn ?? source?.icon?.name_en) ?? finalTitle).replace(/ /g, '_'))}`,
       expired: true,
-    });
-    console.log(`  新建进通用：${item.title}`);
+    };
+    applyOverride(row);
+    row.pinyin = k.pinyin;
+    row.initials = k.initials;
+    perks.push(row);
+    console.log(`  新建进通用：${finalTitle}`);
   }
 
   // 2b. 把退役条目挪到数组末尾（页面里靠标记分组，这里保证顺序也顺）
   const expiredRows = perks.filter((p) => p.ownerId === 'universal' && p.expired);
-  const order = new Map(list.map((x, i) => [x.title, i]));
+  const order = new Map(list.map((x, i) => [x.override?.title ?? x.title, i]));
   expiredRows.sort((a, b) => (order.get(a.title) ?? 99) - (order.get(b.title) ?? 99));
   const kept = perks.filter((p) => !(p.ownerId === 'universal' && p.expired));
   write(file, [...kept, ...expiredRows]);
