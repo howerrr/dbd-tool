@@ -37,6 +37,12 @@ export interface Entry {
   /** 占位图标序号（真实图标到位后由 icon 取代） */
   glyph: number;
   confidence?: number;
+  /**
+   * 「版权到期」标记：授权到期的角色那三条技能，被 Behaviour 换名重发进了通用池。
+   * 它们仍然挂在 `ownerId: 'universal'` 下，只是**排在普通通用技能后面**、
+   * 单独起一个小标题（见 Browse 里的「版权到期技能」分区）。
+   */
+  expired?: boolean;
   /** 构建期算好的检索字段 */
   pinyin?: string;
   initials?: string;

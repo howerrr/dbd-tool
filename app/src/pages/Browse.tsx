@@ -438,6 +438,14 @@ export default function Browse() {
     [perks, ownerId],
   );
 
+  /**
+   * 通用池里混着两种技能：原生的「所有角色都能用」的，和因版权到期退役的那批
+   * （带 `expired` 标记）。通用页把它们拆成两段，退役的排在普通技能后面 ——
+   * 不用再开一张角色卡。其他角色没有这个标记，`expiredPerks` 就是空数组。
+   */
+  const regularPerks = useMemo(() => ownerPerks.filter((p) => !p.expired), [ownerPerks]);
+  const expiredPerks = useMemo(() => ownerPerks.filter((p) => p.expired), [ownerPerks]);
+
   /* ---------- 搜索 ---------- */
   // 总览：搜角色 + 全站技能/配件（技能已全量加载，配件走轻量索引）
   // 钻取后：只搜该角色的条目
@@ -829,7 +837,21 @@ export default function Browse() {
               </div>
             )}
 
-            <Section title="技能" entries={ownerPerks} onOpen={openSheet} onHover={previewStart} onHoverEnd={previewEnd} />
+            <Section
+              title="技能"
+              entries={regularPerks}
+              onOpen={openSheet}
+              onHover={previewStart}
+              onHoverEnd={previewEnd}
+            />
+            {/* 版权到期退役的那批：跟在普通通用技能后面，单独一个小标题 */}
+            <Section
+              title="版权到期技能"
+              entries={expiredPerks}
+              onOpen={openSheet}
+              onHover={previewStart}
+              onHoverEnd={previewEnd}
+            />
             <Section title="配件" entries={addons} onOpen={openSheet} onHover={previewStart} onHoverEnd={previewEnd} />
 
             {contentLoading && <div className="state">正在雾中摸索…</div>}
