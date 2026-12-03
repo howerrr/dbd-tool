@@ -429,6 +429,20 @@ wiki 只提供 PNG，1300 张透明图合计 **20.7MB**。杀手总览一次要�
 三个脚本都幂等。**等迷雾笔记跟上后直接跑 `npm run import` 即可覆盖**，
 那时可以删掉它们（或留着当历史记录）。
 
+**劳丽·斯特罗德（Laurie Strode）是手工补回的，而且技能正文还空着**。
+Halloween 章节 2026-01 下架后，迷雾笔记把她整条移除了（`perks.site.json` 里连
+owner 都不剩），但仍有大量玩家拥有她 —— 于是 `scripts/patch-laurie.mjs` 把
+角色 + 3 条技能补回来：
+
+- 位置：排在 **妮娅·卡尔森** 之后；顺手把 **比尔 / 埃斯** 的顺序对调（埃斯在前）
+- 技能：最后的生还者（Sole Survivor）/ 果断反击（Decisive Strike）/ 魂牵梦绕（Object of Obsession）
+- 图：头像与 3 个技能图标都取自 dbd wiki（`Category:Character Selection Icons` 的
+  `S06 LaurieStrode Portrait.png` + `IconPerks_*.png`），按站内同一套 WebP 参数转码
+- ⚠️ **`description` 目前是空数组**，详情里显示「描述待补录」——
+  中文文案要用游戏内原文，不能自己翻。补的时候直接改脚本里的 `PERKS[].description`
+  再跑一遍 `node scripts/patch-laurie.mjs`（幂等，不会重复插入）
+- 角色数因此变成：杀手 45 / 人类 **55**（不含两个「通用」伪条目），人像 100 张
+
 ## 网页端适配（≥900px）
 
 移动端是基准，**所有桌面规则都锁在 `@media (min-width: 900px)` 和
