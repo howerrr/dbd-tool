@@ -103,24 +103,33 @@ function overviewParagraphs(html) {
  * 这样 David King 与 David Tapp 能靠姓氏区分开。
  */
 async function resolveSurvivorIconFile(resolvedTitle) {
-  const words = (resolvedTitle ?? '')
+  // 花引号（“B ill”）、变音符号都要先归一化，否则 `William “Bill” Overbeck`
+  // 会被拆成带引号的一段，`SurvivorBill.png` 永远匹配不上
+  const normTitle = (resolvedTitle ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[“”„‟"«»]/g, ' ')
+    .replace(/[‘’]/g, "'");
+  const words = normTitle
     .replace(/^The\s+/i, '')
     .split(/[\s']+/)
     .filter(Boolean);
   if (!words.length) return null;
-  const first = words[0];
-  const last = words[words.length - 1];
-  const strip = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const cands = [...new Set([`Survivor${first}`, `Survivor${strip(first)}`, `Survivor${last}`, `Survivor${strip(last)}`])].map(
-    (n) => `${n}.png`,
-  );
 
+  const cands = [];
+  for (const w of words) {
+    cands.push(`Survivor${w}.png`);
+    cands.push(`Survivor${w.replace(/[^A-Za-z0-9-]/g, '')}.png`);
+  }
+  cands.push(`Survivor${words.join('')}.png`);
+
+  const uniq = [...new Set(cands)];
   const j = await api({
     action: 'query',
     prop: 'imageinfo',
     iiprop: 'url',
     iiurlwidth: '256',
-    titles: cands.map((c) => `File:${c}`).join('|'),
+    titles: uniq.slice(0, 40).map((c) => `File:${c}`).join('|'),
   });
   let best = null;
   let bestScore = 0;
@@ -129,14 +138,97 @@ async function resolveSurvivorIconFile(resolvedTitle) {
     const name = p.title.replace(/^File:/, '').replace(/ /g, '_');
     const key = name.replace(/^Survivor/i, '').replace(/\.png$/i, '').toLowerCase();
     let score = 0;
-    if (key.includes(last.toLowerCase())) score += 2;
-    if (key.includes(first.toLowerCase())) score += 1;
+    words.forEach((w, i) => {
+      const weight = i === words.length - 1 ? 2 : 1;
+      const lw = w.toLowerCase();
+      if (key === lw) score += 3 * weight;
+      else if (key.includes(lw) || lw.includes(key)) score += 1 * weight;
+    });
     if (score > bestScore) {
       best = name;
       bestScore = score;
     }
   }
   return best;
+}
+
+/**
+ * 兜底：按关键词搜 File 命名空间（搜索不区分大小写，能命中 `SurvivorYun-Jin.png` 这种大小写不规整的）。
+ * 关键词从名字里逐个词取前缀（Ashley → Ashl → Ash），因为
+ * `Ashley J. Williams` 对应的图标叫 `SurvivorAsh.png`。
+ */
+async function searchSurvivorIcon(...words) {
+  const terms = [];
+  for (const w of words) {
+    const clean = w.replace(/[^A-Za-z0-9-]/g, '');
+    for (const len of [clean.length, 5, 4, 3]) {
+      if (len >= 3 && clean.length >= len) terms.push(`Survivor${clean.slice(0, len)}`);
+    }
+  }
+  for (const term of [...new Set(terms)].slice(0, 6)) {
+    const u = new URL(API);
+    u.searchParams.set('action', 'query');
+    u.searchParams.set('format', 'json');
+    u.searchParams.set('formatversion', '2');
+    u.searchParams.set('list', 'search');
+    u.searchParams.set('srnamespace', '6');
+    u.searchParams.set('srlimit', '10');
+    u.searchParams.set('srsearch', term);
+    const j = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(60000) })).json();
+    if (j.error) continue;
+    const hit = (j.query?.search ?? [])
+      .map((x) => x.title)
+      .find((t) => /^File:Survivor.*\.png$/i.test(t));
+    if (hit) return hit.replace(/^File:/, '').replace(/ /g, '_');
+    await sleep(500);
+  }
+  return null;
+}
+
+/**
+ * 把成就徽章的**背景色抠掉**，做成透明图。
+ * 徽章是「深棕/黑底 + 明亮图案」，所以按「与边框底色的色差」做软边抠图：
+ * 差值 ≤ LO 全透明、≥ HI 全不透明，中间线性过渡。
+ */
+async function badgeWithoutBackground(srcWebpPath) {
+  const dest = path.join(ICON_DIR, `${path.parse(srcWebpPath).name}_nobg.webp`);
+  if (fs.existsSync(dest)) return `/icons/${path.basename(dest)}`;
+  const { data, info } = await sharp(srcWebpPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const W = info.width;
+  const H = info.height;
+
+  const samples = [];
+  for (let x = 0; x < W; x++) {
+    for (const y of [0, H - 1]) {
+      const i = (y * W + x) * 4;
+      samples.push([data[i], data[i + 1], data[i + 2]]);
+    }
+  }
+  const med = (k) => samples.map((s) => s[k]).sort((a, b) => a - b)[Math.floor(samples.length / 2)];
+  const bg = [med(0), med(1), med(2)];
+
+  const LO = 18;
+  const HI = 48;
+  for (let p = 0; p < W * H; p++) {
+    const i = p * 4;
+    const d = Math.max(
+      Math.abs(data[i] - bg[0]),
+      Math.abs(data[i + 1] - bg[1]),
+      Math.abs(data[i + 2] - bg[2]),
+    );
+    const a = d <= LO ? 0 : d >= HI ? 1 : (d - LO) / (HI - LO);
+    data[i + 3] = Math.round(data[i + 3] * a);
+  }
+
+  const webp = await sharp(data, { raw: { width: W, height: H, channels: 4 } })
+    .trim()
+    .resize(240, 240, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .extend({ top: 8, bottom: 8, left: 8, right: 8, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .webp(WEBP_OPTIONS)
+    .toBuffer();
+  fs.writeFileSync(dest, webp);
+  console.log(`  (抠底) ${path.basename(dest)} ${(webp.length / 1024).toFixed(1)}KB`);
+  return `/icons/${path.basename(dest)}`;
 }
 
 /**
@@ -230,6 +322,10 @@ for (const o of survivors) {
     const title = await resolveTitle(o.nameEn ?? o.name);
     let file = await resolveSurvivorIconFile(title);
     if (!file) file = await pickIconFromPage(title);
+    if (!file) {
+      const words = `${title} ${o.nameEn ?? ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[\s'“”"&]+/).filter(Boolean);
+      file = await searchSurvivorIcon(...words.slice(0, 3));
+    }
     if (file) {
       iconFile = file;
       icon = await ensureIcon(file, o.id);
@@ -249,15 +345,16 @@ for (const o of survivors) {
     await sleep(700);
   }
 
-  // 透明图标实在没有（或还没抓到），退回角色总览用的那张抠图 / Adept 成就图
-  if (!icon) {
-    icon = `/icons/chars/${o.id}.webp`;
-    const cacheFile = path.join(ICON_DIR, `${o.id}.webp`);
-    if (!fs.existsSync(cacheFile) && !fs.existsSync(path.join(ICON_DIR, 'chars', `${o.id}.webp`))) {
-      // 连抠图都没有时才退回成就徽章
-      const badge = await findAdeptFile(o.nameEn ?? o.name);
-      const badgeIcon = await ensureIcon(badge, o.id);
-      if (badgeIcon) icon = badgeIcon;
+  /**
+   * 还没有 `Survivor*.png` 的几位：用 Adept 成就徽章**抠掉深棕底**当透明图标。
+   * 抠底做一次就落盘成 `<原文件名>_nobg.webp`，之后直接复用。
+   */
+  if (!icon || !/\/icons\/Survivor/i.test(icon)) {
+    const badgeFile = await findAdeptFile(o.nameEn ?? o.name);
+    const badgeIcon = await ensureIcon(badgeFile, o.id);
+    if (badgeIcon) {
+      const noBg = await badgeWithoutBackground(path.join('public', badgeIcon.replace(/^\//, '')));
+      if (noBg) icon = noBg;
     }
   }
   if (!icon) noIcon++;

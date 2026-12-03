@@ -432,21 +432,25 @@ wiki 只提供 PNG，1300 张透明图合计 **20.7MB**。杀手总览一次要�
 | 正文 | wiki 角色页 **Overview** 小节的**前两段**：第一段是人物定位，第二段讲他的三个技能与用途 |
 | 中文 | `scripts/data/profile-zh.json`（key = ownerId，值是**数组**：`[第一段, 第二段]`） |
 
-**图标为什么是透明的**：最早用的是 Achievements 里的 Adept 成就徽章（JPG、带深色底），
-在卡片里像贴了张不干胶。现在换成 wiki 的透明立绘；没有 `Survivor*.png` 的几位
-（Bill、Jeff、Ash、李允珍、爱丝特里）退回角色总览那张透明抠图 `/icons/chars/{id}.webp` ——
-**55/55 都是透明图**。
+**图标为什么是透明的**：最早用的是 Achievements 里的 Adept 成就徽章（JPG、带深棕底），
+在卡片里像贴了张不干胶。现在 **54/55 换成 wiki 的透明立绘 `Survivor<名字>.png`**；
+只有爱丝特里（The Troupe）在 wiki 上没有 `Survivor*.png`，于是把她的 Adept 徽章**抠掉深棕底**
+（`badgeWithoutBackground()`：以边框像素中位色为底，按色差做软边抠图 → `Ach_adeptTroupe_nobg.webp`）。
+**55/55 都是透明图**（按四角 alpha 校验过）。
 
-找图规则（`resolveSurvivorIconFile` + `pickIconFromPage`）：
+找图规则（`resolveSurvivorIconFile` → `pickIconFromPage` → `searchSurvivorIcon`）：
 
-- 用重定向解析后的**真名**取首词/尾词做文件名候选（`Survivor<名>.png` / `Survivor<姓>.png`）；
-- 真名与图标名对不上时（`Ashley J. Williams` → `SurvivorAsh.png`、`Yun-Jin Lee` → `SurvivorYun-Jin.png`）
-  退回按页面图片列表做**双向包含**匹配打分，尾词（姓）权重最高 —— 这样
-  David King 与 David Tapp 才不会抢同一张图。
+1. 用重定向解析后的**真名**逐词做文件名候选。⚠️ 必须先把**花引号**和变音符号归一化，
+   否则 `William "Bill" Overbeck` 会被拆成带引号的一段，`SurvivorBill.png` 永远匹配不上；
+2. 还不中就走页面图片列表的**双向包含**打分，尾词（姓）权重最高 —— David King 与 David Tapp
+   才不会抢同一张图；
+3. 最后按前缀搜 File 命名空间（搜索不区分大小写，能命中 `Yun-Jin Lee` → `SurvivorYun-Jin.png`；
+   逐级截短前缀能命中 `Ashley J. Williams` → `SurvivorAsh.png`）。
 
-**第二段只取「讲技能」的那一段**：奥蕾拉 / 瑞克 / 米琼恩 / 权泰英 / 西耶娜这五位的 Overview
-第二段是长篇背景故事（权泰英那篇几百词），它们的技能说明已经并进第一段，所以这几位只给一段。
-判断依据是段落里有没有 `personal Perks`。
+**第二段一律是「讲技能」的那一段**：wiki 上奥蕾拉 / 瑞克 / 米琼恩 / 权泰英 / 西耶娜五位的
+Overview 第二段是长篇背景故事（权泰英那篇几百词），技能说明并进了第一段 ——
+这五位的译文中把它们**拆成两段**（第一段人物定位、第二段技能与用途），其余角色直接对应
+wiki 的第一、二段。
 
 译文里的技能名一律用**站内已有译名**（从 `perks/survivor.json` 对出来的），不另起译法。
 新增逃生者时：往 `profile-zh.json` 补一条（数组）→ `npm run import:profiles`。
