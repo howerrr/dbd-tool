@@ -97,12 +97,24 @@ function overviewParagraphs(html) {
 }
 
 /**
+ * 图标文件名和角色名对不上的，硬编在这里（key = wiki 重定向解析后的真名）。
+ * 目前只有一组：**the Troupe**（Aestri Yazar & Baermar Uraz 是双人逃生者，
+ * 但图标叫 `SurvivorTroupe.png`，姓名里一个词都对不上）。
+ */
+const SURVIVOR_ICON_ALIASES = {
+  'Aestri Yazar & Baermar Uraz': 'SurvivorTroupe.png',
+};
+
+/**
  * 找该角色的**透明图标** `Survivor<名字>.png`。
  * 不依赖页面图片列表（那个只返回前 50 张，容易漏），直接按文件名候选去查：
  * 用 wiki 上的真名（重定向解析后）取首词/尾词做候选，再按「尾词 +2 / 首词 +1」打分，
  * 这样 David King 与 David Tapp 能靠姓氏区分开。
  */
 async function resolveSurvivorIconFile(resolvedTitle) {
+  const alias = SURVIVOR_ICON_ALIASES[resolvedTitle?.trim()];
+  if (alias) return alias;
+
   // 花引号（“B ill”）、变音符号都要先归一化，否则 `William “Bill” Overbeck`
   // 会被拆成带引号的一段，`SurvivorBill.png` 永远匹配不上
   const normTitle = (resolvedTitle ?? '')
@@ -271,7 +283,9 @@ async function normalizeIcon(iconPath) {
   if (meta.width === 256 && meta.height === 256) {
     const trimmed = await sharp(buf).trim({ threshold: 1 }).toBuffer();
     const m2 = await sharp(trimmed).metadata();
-    if (m2.width === 240 && m2.height === 240) return; // 已经是我们的规格
+    // 竖构图缩到 240 后是 187×240 这种，长边约等于 240 就是我们的规格。
+    // 给 ±4px 容差：WebP 的有损编码会让边缘 alpha 抖 1~2px，卡死会导致每次都重编码。
+    if (Math.abs(Math.max(m2.width, m2.height) - 240) <= 4) return;
   }
   const webp = await sharp(buf)
     .ensureAlpha()

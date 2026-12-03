@@ -58,7 +58,6 @@ scripts/
 ├─ verify-assets.mjs     产物自检（引用完整性 / 数据自洽 / 体积）
 ├─ fetch-addon-en-names.mjs   901 条配件的英文名回填
 ├─ patch-10.3.0-*.mjs    10.3.0 手工补丁（幂等，见「已知数据缺口」）
-├─ patch-estri-icon.mjs  爱丝特里的手工图标 → 归一化图标 + 卡片头像（幂等）
 └─ assets/card-source/   **构建期素材**（3 张 wiki 背景 webp），不参与部署
 
 src/
@@ -435,13 +434,21 @@ wiki 只提供 PNG，1300 张透明图合计 **20.7MB**。杀手总览一次要�
 
 **图标为什么是透明的**：最早用的是 Achievements 里的 Adept 成就徽章（JPG、带深棕底），
 在卡片里像贴了张不干胶。现在 **55/55 都是 wiki 的透明立绘 `Survivor<名字>.png`**。
-爱丝特里（The Troupe）wiki 上取不到，早期是把她徽章**抠掉深棕底**（`badgeWithoutBackground()`：
-边框像素中位色为底 + 从四边 BFS 泛洪 + 软边），后来由用户手工换上 `SurvivorTroupe.webp`；
-`scripts/patch-estri-icon.mjs` 负责把它归一化成图标 + 卡片头像，**重跑 `import:profiles` 后要再跑一次**。
+
+**爱丝特里（The Troupe）是唯一的例外，也是唯一一张 64×64 的**：她的 wiki 页是
+`Aestri Yazar & Baermar Uraz`（双人逃生者），页面里能用的透明图标叫 `SurvivorTroupe.png` ——
+**名字里一个词都对不上角色名**，所以候选生成永远找不到它，靠 `SURVIVOR_ICON_ALIASES`
+这张硬编表（`'Aestri Yazar & Baermar Uraz' → 'SurvivorTroupe.png'`）命中。
+其余 96 张 `Survivor*.png` 都是 256×256，只有这张是 2024 年上传的 64×64，
+放大到 240 会偏软；wiki 上没有更清晰的单人头像（512×512 的
+`Aestri Yazar & Baermar Uraz Portrait.png` 是**双人** darkened 立绘，不是图标）。
+早期没有这张图时，曾用她的 Adept 徽章抠底顶替（`badgeWithoutBackground()`），现在不再需要。
+卡片头像（`icons/chars/s-41.webp`）照旧走 `import-portraits.mjs`，没动。
 
 **图标尺寸归一化**：各张立绘的原画留白不一致，直接塞进格子会「有的显小、有的顶满」。
 `normalizeIcon()` 统一成 **256×256 画布、内容缩到 240、四边留 8px**（`trim` → `resize(240,240,fit:'inside')`
-→ `extend` 8px）。现在 55 张内容高度都在 **235–240**，视觉大小一致；源图已归一化的再跑一次结果不变（幂等）。
+→ `extend` 8px）。现在 55 张内容长边都在 **235–240**，视觉大小一致。
+已归一化的文件会被跳过（长边 240±4 即认定合格），所以重复 `import:profiles` 不会重编、git 里不产生噪声。
 ⚠️ Windows 上 sharp 会内存映射源文件，**不能原地覆写同一路径**：先读成 Buffer，写 `.tmp` 再 `rename`。
 
 找图规则（`resolveSurvivorIconFile` → `pickIconFromPage` → `searchSurvivorIcon`）：
@@ -548,13 +555,12 @@ owner 都不剩），但仍有大量玩家拥有她 —— 于是 `scripts/patch
   ⚠️ 只搬 `description`，**不搬 `flavor`** —— 风味文本是挂在那条无版权版名下的署名。
 - 角色数因此变成：杀手 45 / 人类 **55**（不含两个「通用」伪条目），人像 100 张
 
-**爱丝特里（The Troupe）的图标是手工换的，重跑导入会被覆盖**。wiki 上既没有
-`SurvivorTroupe.png`、也没有干净的徽章底，所以图由用户直接提供
-（`public/icons/SurvivorTroupe.webp`）。`scripts/patch-estri-icon.mjs` 会把它
-归一化成 256×256 简介图标 + 200×200 卡片头像，并改写
-`public/data/profiles/s-41.json` 的 `icon` / `iconFile`。
-`npm run import` / `import:profiles` 之后**必须再跑一次**，否则 s-41 会退回到抠底的成就徽章。
-两个命令都已经把它串在末尾（`… && node scripts/patch-estri-icon.mjs`），正常重跑不用管。
+**爱丝特里（The Troupe）的图标靠硬编别名命中**。她的 wiki 页是
+`Aestri Yazar & Baermar Uraz`，而透明图标叫 `SurvivorTroupe.png` —— 姓名与文件名零交集，
+候选生成永远失败。`scripts/import-profiles.mjs` 顶部的 `SURVIVOR_ICON_ALIASES`
+（`'Aestri Yazar & Baermar Uraz' → 'SurvivorTroupe.png'`）直接短路返回，重跑导入不会退化成徽章抠图。
+这张图同时是**全站唯一 64×64 的立绘**（2024 年上传，其余都是 256×256），放大到 240 会偏软 ——
+wiki 上没有更清楚的单人版本，512×512 的 `Aestri Yazar & Baermar Uraz Portrait.png` 是双人艺术图。
 
 ## 网页端适配（≥900px）
 
