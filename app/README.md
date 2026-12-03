@@ -428,18 +428,28 @@ wiki 只提供 PNG，1300 张透明图合计 **20.7MB**。杀手总览一次要�
 
 | 内容 | 来源 |
 |---|---|
-| 图标 | wiki 上该角色 **Achievements 里的 Adept** 成就图标（`Ach_adept<Name>.jpg` → WebP 128px） |
-| 正文 | wiki 角色页 **Overview** 小节的**第一段** |
-| 中文 | `scripts/data/profile-zh.json`（key = ownerId），由 `import-profiles.mjs` 合并进去 |
+| 图标 | wiki 上该角色的**透明角色图标** `Survivor<名字>.png`（256×256 透明 PNG → WebP） |
+| 正文 | wiki 角色页 **Overview** 小节的**前两段**：第一段是人物定位，第二段讲他的三个技能与用途 |
+| 中文 | `scripts/data/profile-zh.json`（key = ownerId，值是**数组**：`[第一段, 第二段]`） |
 
-要点：
+**图标为什么是透明的**：最早用的是 Achievements 里的 Adept 成就徽章（JPG、带深色底），
+在卡片里像贴了张不干胶。现在换成 wiki 的透明立绘；没有 `Survivor*.png` 的几位
+（Bill、Jeff、Ash、李允珍、爱丝特里）退回角色总览那张透明抠图 `/icons/chars/{id}.webp` ——
+**55/55 都是透明图**。
 
-- 角色页名可能是**重定向**（`Bill Overbeck` → `William "Bill" Overbeck`），脚本先走
-  `action=query&redirects=1` 解析真名再抓，否则拿到的是 "Redirect to:" 这种垃圾
-- 中文缺失时会先把英文原文写进数据并标 `needsZh: true`，`verify` 会把「待翻译」数量打出来
-- 译文里提到的技能名（奥蕾拉、瑞克、米琼恩、权泰英、西耶娜那几条）用的是**站内已有的技能中文名**，
-  不是自己另起的译法
-- 新增逃生者时：往 `profile-zh.json` 补一条译文 → `npm run import:profiles`
+找图规则（`resolveSurvivorIconFile` + `pickIconFromPage`）：
+
+- 用重定向解析后的**真名**取首词/尾词做文件名候选（`Survivor<名>.png` / `Survivor<姓>.png`）；
+- 真名与图标名对不上时（`Ashley J. Williams` → `SurvivorAsh.png`、`Yun-Jin Lee` → `SurvivorYun-Jin.png`）
+  退回按页面图片列表做**双向包含**匹配打分，尾词（姓）权重最高 —— 这样
+  David King 与 David Tapp 才不会抢同一张图。
+
+**第二段只取「讲技能」的那一段**：奥蕾拉 / 瑞克 / 米琼恩 / 权泰英 / 西耶娜这五位的 Overview
+第二段是长篇背景故事（权泰英那篇几百词），它们的技能说明已经并进第一段，所以这几位只给一段。
+判断依据是段落里有没有 `personal Perks`。
+
+译文里的技能名一律用**站内已有译名**（从 `perks/survivor.json` 对出来的），不另起译法。
+新增逃生者时：往 `profile-zh.json` 补一条（数组）→ `npm run import:profiles`。
 
 ## 已知数据缺口
 

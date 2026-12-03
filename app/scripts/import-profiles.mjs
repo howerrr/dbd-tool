@@ -85,15 +85,93 @@ const clean = (h) =>
     .replace(/\n{2,}/g, '\n')
     .trim();
 
-/** 从页面 HTML 里取 Overview 小节的段落 */
-function overviewParagraph(html) {
-  // 定位 Overview 标题，再取它后面第一段 <p>
+/** 从页面 HTML 里取 Overview 小节的前两段 */
+function overviewParagraphs(html) {
   const m = html.match(/id="Overview"[^>]*>[\s\S]*?<\/h2>|>Overview<[\s\S]*?<\/h2>/i);
   const from = m ? html.indexOf(m[0]) : -1;
   const region = from >= 0 ? html.slice(from) : html;
-  const pm = region.match(/<p>([\s\S]*?)<\/p>/i);
-  if (!pm) return '';
-  return clean(pm[1]).replace(/\s+/g, ' ').trim();
+  const paras = [...region.matchAll(/<p>([\s\S]*?)<\/p>/gi)]
+    .map((x) => clean(x[1]).replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  return paras.slice(0, 2);
+}
+
+/**
+ * 找该角色的**透明图标** `Survivor<名字>.png`。
+ * 不依赖页面图片列表（那个只返回前 50 张，容易漏），直接按文件名候选去查：
+ * 用 wiki 上的真名（重定向解析后）取首词/尾词做候选，再按「尾词 +2 / 首词 +1」打分，
+ * 这样 David King 与 David Tapp 能靠姓氏区分开。
+ */
+async function resolveSurvivorIconFile(resolvedTitle) {
+  const words = (resolvedTitle ?? '')
+    .replace(/^The\s+/i, '')
+    .split(/[\s']+/)
+    .filter(Boolean);
+  if (!words.length) return null;
+  const first = words[0];
+  const last = words[words.length - 1];
+  const strip = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const cands = [...new Set([`Survivor${first}`, `Survivor${strip(first)}`, `Survivor${last}`, `Survivor${strip(last)}`])].map(
+    (n) => `${n}.png`,
+  );
+
+  const j = await api({
+    action: 'query',
+    prop: 'imageinfo',
+    iiprop: 'url',
+    iiurlwidth: '256',
+    titles: cands.map((c) => `File:${c}`).join('|'),
+  });
+  let best = null;
+  let bestScore = 0;
+  for (const p of j.query?.pages ?? []) {
+    if (p.missing) continue;
+    const name = p.title.replace(/^File:/, '').replace(/ /g, '_');
+    const key = name.replace(/^Survivor/i, '').replace(/\.png$/i, '').toLowerCase();
+    let score = 0;
+    if (key.includes(last.toLowerCase())) score += 2;
+    if (key.includes(first.toLowerCase())) score += 1;
+    if (score > bestScore) {
+      best = name;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+/**
+ * 从页面的图片列表里挑**透明角色图标** `Survivor<名字>.png`。
+ * 按与角色名的匹配度打分（双向包含匹配，因为 `Ashley J. Williams` 对应的是 `SurvivorAsh.png`）：
+ * 完全相等 +3、互相包含 +1，权重上偏袒姓氏（尾词）。
+ */
+async function pickIconFromPage(title) {
+  const j = await api({ action: 'query', prop: 'images', imlimit: '500', titles: title });
+  const page = j.query?.pages?.[0];
+  const files = (page?.images ?? []).map((x) => x.title);
+  const words = (title ?? '')
+    .replace(/^The\s+/i, '')
+    .split(/[\s'&]+/)
+    .filter(Boolean)
+    .map((w) => w.toLowerCase());
+
+  let best = null;
+  let bestScore = 0;
+  for (const f of files) {
+    if (!/^File:Survivor.*\.png$/i.test(f)) continue;
+    const name = f.replace(/^File:/, '');
+    const key = name.replace(/^Survivor/i, '').replace(/\.png$/i, '').toLowerCase();
+    let score = 0;
+    words.forEach((w, i) => {
+      const weight = i === words.length - 1 ? 2 : 1;
+      if (key === w) score += 3 * weight;
+      else if (key.includes(w) || w.includes(key)) score += 1 * weight;
+    });
+    if (score > bestScore) {
+      best = name.replace(/ /g, '_');
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 /** 下载成就图标（jpg/png 都行） */
@@ -143,31 +221,51 @@ for (const o of survivors) {
   const cached = !FORCE && fs.existsSync(dest) ? JSON.parse(fs.readFileSync(dest, 'utf8'))[0] : null;
 
   let en = cached?.en ?? '';
+  let en2 = cached?.en2 ?? '';
   let icon = cached?.icon ?? null;
-  let achFile = cached?.achFile ?? null;
+  let iconFile = cached?.iconFile ?? null;
 
-  if (!en || !icon) {
+  // 图标：透明角色图标优先；缓存里如果已经是 Survivor* 就不再重查
+  if (!icon || !/\/icons\/Survivor/i.test(icon)) {
+    const title = await resolveTitle(o.nameEn ?? o.name);
+    let file = await resolveSurvivorIconFile(title);
+    if (!file) file = await pickIconFromPage(title);
+    if (file) {
+      iconFile = file;
+      icon = await ensureIcon(file, o.id);
+    }
+    await sleep(400);
+  }
+
+  if (!en || !en2) {
     // 页面可能是重定向（Bill Overbeck → William "Bill" Overbeck），先解析真身
     const title = await resolveTitle(o.nameEn ?? o.name);
     const page = await api({ action: 'parse', prop: 'text|images', page: title });
     if (!page.error) {
-      const html = page.parse?.text ?? '';
-      if (!en) en = overviewParagraph(html);
-      if (!icon) {
-        const files = page.parse?.images ?? [];
-        achFile =
-          files.find((f) => /^Ach_adept/i.test(f)) ??
-          files.find((f) => /adept/i.test(f)) ??
-          (await findAdeptFile(o.nameEn ?? o.name));
-        icon = await ensureIcon(achFile, o.id);
-      }
+      const paras = overviewParagraphs(page.parse?.text ?? '');
+      if (!en) en = paras[0] ?? '';
+      if (!en2) en2 = paras[1] ?? '';
     }
     await sleep(700);
   }
+
+  // 透明图标实在没有（或还没抓到），退回角色总览用的那张抠图 / Adept 成就图
+  if (!icon) {
+    icon = `/icons/chars/${o.id}.webp`;
+    const cacheFile = path.join(ICON_DIR, `${o.id}.webp`);
+    if (!fs.existsSync(cacheFile) && !fs.existsSync(path.join(ICON_DIR, 'chars', `${o.id}.webp`))) {
+      // 连抠图都没有时才退回成就徽章
+      const badge = await findAdeptFile(o.nameEn ?? o.name);
+      const badgeIcon = await ensureIcon(badge, o.id);
+      if (badgeIcon) icon = badgeIcon;
+    }
+  }
   if (!icon) noIcon++;
 
-  const zhText = zh[o.id] ?? null;
-  if (!zhText) {
+  // 中文：profile-zh.json 里可以是字符串（一段）或数组（两段）
+  const zhRaw = zh[o.id] ?? null;
+  const zhList = Array.isArray(zhRaw) ? zhRaw : zhRaw ? [zhRaw] : [];
+  if (!zhList.length) {
     noZh++;
     missingZh.push(`${o.id} ${o.name}`);
   }
@@ -178,10 +276,11 @@ for (const o of survivors) {
     ownerId: o.id,
     title: o.name,
     titleEn: o.nameEn ?? null,
-    description: zhText ? [zhText] : en ? [en] : [],
-    ...(en && !zhText ? { needsZh: true } : {}),
+    description: zhList.length ? zhList : [en, en2].filter(Boolean),
+    ...(en && !zhList.length ? { needsZh: true } : {}),
     ...(en ? { en } : {}),
-    ...(achFile ? { achFile } : {}),
+    ...(en2 ? { en2 } : {}),
+    ...(iconFile ? { iconFile } : {}),
     icon,
     glyph: 0,
     confidence: 1,

@@ -217,6 +217,7 @@ console.log('\n[4] 数据一致性');
   );
   const profilesNoIcon = profiles.filter((p) => !p.icon).length;
   const profilesNoZh = profiles.filter((p) => p.needsZh).length;
+  const profilesMissingFile = profiles.filter((p) => p.icon && !existsInDist(p.icon)).length;
   const survivors = owners.owners.filter((o) => o.side === 'survivor' && !isPseudo(o));
   const missingProfile = survivors.filter((s) => !profileFiles.includes(`${s.id}.json`));
   ok(
@@ -225,6 +226,7 @@ console.log('\n[4] 数据一致性');
   if (missingProfile.length) {
     bad(`缺简介分包：${missingProfile.map((s) => s.name).slice(0, 6).join(', ')}`);
   }
+  if (profilesMissingFile) bad(`${profilesMissingFile} 份简介的图标文件不存在`);
 
   ok(`图标覆盖：技能缺 ${perksNoIcon} / 配件缺 ${addonsNoIcon} / 能力缺 ${powersNoIcon}`);
 
