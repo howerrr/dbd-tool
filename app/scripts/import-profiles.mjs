@@ -473,4 +473,21 @@ for (const o of survivors) {
 
 console.log(`\n写出 ${written} 份；缺图标 ${noIcon}；缺中文 ${noZh}`);
 if (missingZh.length) console.log(`  待翻译：${missingZh.join(', ')}`);
+
+// 自检：归一化之后所有简介图标都该是 256×256。漏网的多半是 raw 小图直接落了盘
+// （wiki 上的 SurvivorTroupe.png 只有 64×64），这种在卡片里会明显比别的小一圈。
+const wrongSize = [];
+for (const f of fs.readdirSync(PROFILE_DIR).filter((n) => n.endsWith('.json'))) {
+  const [p] = JSON.parse(fs.readFileSync(path.join(PROFILE_DIR, f), 'utf8'));
+  if (!p.icon) continue;
+  const file = path.join('public', p.icon.replace(/^\//, ''));
+  if (!fs.existsSync(file)) continue;
+  const m = await sharp(file).metadata();
+  if (m.width !== 256 || m.height !== 256) wrongSize.push(`${p.ownerId} ${m.width}×${m.height}`);
+}
+if (wrongSize.length) {
+  console.log(`  ⚠ 图标尺寸不对（应为 256×256）：${wrongSize.join(', ')}`);
+} else {
+  console.log('  图标尺寸自检：全部 256×256');
+}
 console.log('\n完成。记得跑 npm run check。');
