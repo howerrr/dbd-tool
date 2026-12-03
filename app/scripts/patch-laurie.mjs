@@ -54,39 +54,48 @@ const write = (rel, obj) => fs.writeFileSync(path.join(DATA, rel), JSON.stringif
 const ID = 's-55';
 const NAME = '劳丽·斯特罗德';
 const NAME_EN = 'Laurie Strode';
-/** 插在谁后面（妮娅·卡尔森） */
-const AFTER_ID = 's-05';
+/**
+ * 人类名册里这四位的相对顺序：妮娅 → 比尔 → 劳丽 → 埃斯。
+ * 脚本会把它们从数组里摘出来、按这个顺序放回原来的位置（幂等）。
+ */
+const ORDER = ['s-05', 's-06', 's-55', 's-07'];
 
 /** wiki 上的角色立绘（Category:Character Selection Icons 里，200px 抠图） */
 const PORTRAIT_FILE = 'S06 LaurieStrode Portrait.png';
 
 /**
- * 三条技能。`description` 留空待补 —— 中文要用游戏内原文。
- * 图标文件名是 wiki 上的 `IconPerks_*.png`，落盘后与站内其他图标同构。
+ * 三条技能。
+ *
+ * `descFrom` 指向**通用技能里同效果的「无版权版本」**：Halloween 下架后，
+ * 这三个效果被 Behaviour 换名重发进了通用池（名字变了、效果没变）：
+ *
+ *   最后的生还者 Sole Survivor   → 活到最后（Down to the Last）
+ *   果断反击     Decisive Strike → 求生意志（Will to Live）
+ *   魂牵梦绕     Object of Obsession → 心系彼此（Bound by Obsession）
+ *
+ * 所以正文直接复用它们的中文描述（同一效果，官方中文），
+ * 不自己翻译、也不把那三条的 flavor 搬过来（那是无版权版的署名）。
  */
 const PERKS = [
   {
     title: '最后的生还者',
     titleEn: 'Sole Survivor',
     icon: 'IconPerks_soleSurvivor.png',
-    description: [],
+    descFrom: '活到最后',
   },
   {
     title: '果断反击',
     titleEn: 'Decisive Strike',
     icon: 'IconPerks_decisiveStrike.png',
-    description: [],
+    descFrom: '求生意志',
   },
   {
     title: '魂牵梦绕',
     titleEn: 'Object of Obsession',
     icon: 'IconPerks_objectOfObsession.png',
-    description: [],
+    descFrom: '心系彼此',
   },
 ];
-
-/** 要把这两位的先后对调（比尔在后、埃斯在前） */
-const SWAP = ['s-06', 's-07'];
 
 /* ---------- wiki 工具 ---------- */
 const sleep = (ms) => new Promise((s) => setTimeout(s, ms));
@@ -140,27 +149,18 @@ for (const p of PERKS) {
   await downloadWebp(p.icon, path.join(ICON_DIR, p.icon.replace(/\.png$/i, '.webp')));
 }
 
-/* ---------- 2. owners.json：插入角色 + 对调顺序 ---------- */
+/* ---------- 2. owners.json：插入角色 + 摆正这四位的顺序 ---------- */
 console.log('\n=== 2. owners.json ===');
 const ownersFile = read('owners.json');
 const owners = ownersFile.owners;
 
-// 2a. 顺序：比尔与埃斯对调（若还没对调过）
-const iBill = owners.findIndex((o) => o.id === SWAP[0]);
-const iAce = owners.findIndex((o) => o.id === SWAP[1]);
-if (iBill >= 0 && iAce >= 0 && iBill < iAce) {
-  [owners[iBill], owners[iAce]] = [owners[iAce], owners[iBill]];
-  console.log(`  顺序：${owners[iAce].name} 与 ${owners[iBill].name} 已对调`);
-} else {
-  console.log('  顺序：比尔/埃斯已经是「埃斯在前」');
-}
-
-// 2b. 角色：没有才插，插在 AFTER_ID 后面
+// 2a. 角色：没有才插（先插到妮娅后面，位置由 2b 统一摆）
 if (owners.some((o) => o.id === ID)) {
-  console.log(`  角色：${NAME} 已存在，跳过`);
+  console.log(`  角色：${NAME} 已存在`);
 } else {
   const k = keys(NAME);
-  const entry = {
+  const at = owners.findIndex((o) => o.id === ORDER[0]);
+  owners.splice(at >= 0 ? at + 1 : owners.length, 0, {
     id: ID,
     side: 'survivor',
     nameEn: NAME_EN,
@@ -169,10 +169,20 @@ if (owners.some((o) => o.id === ID)) {
     counts: { perk: PERKS.length, addon: 0 },
     pinyin: k.pinyin,
     initials: k.initials,
-  };
-  const at = owners.findIndex((o) => o.id === AFTER_ID);
-  owners.splice(at >= 0 ? at + 1 : owners.length, 0, entry);
-  console.log(`  角色：插入 ${NAME}（${ID}），位置 ${at + 1}`);
+  });
+  console.log(`  角色：插入 ${NAME}（${ID}）`);
+}
+
+// 2b. 顺序：把 ORDER 里这四位摘出来，按期望顺序放回第一位所在的位置
+const anchor = owners.findIndex((o) => o.id === ORDER[0]);
+const picked = ORDER.map((id) => owners.find((o) => o.id === id)).filter(Boolean);
+if (picked.length === ORDER.length && anchor >= 0) {
+  const idxs = ORDER.map((id) => owners.findIndex((o) => o.id === id)).sort((a, b) => b - a);
+  for (const i of idxs) owners.splice(i, 1);
+  owners.splice(anchor, 0, ...picked);
+  console.log(`  顺序：${picked.map((o) => o.name).join(' → ')}`);
+} else {
+  console.log('  ⚠️ 顺序：这四位没凑齐，跳过重排');
 }
 
 ownersFile.version = ownersFile.version.includes('laurie')
@@ -184,17 +194,29 @@ write('owners.json', ownersFile);
 console.log('\n=== 3. perks/survivor.json ===');
 const perks = read('perks/survivor.json');
 let added = 0;
+let updated = 0;
 for (const p of PERKS) {
-  if (perks.some((x) => x.ownerId === ID && x.titleEn === p.titleEn)) continue;
+  // 正文复用通用池里同效果那三条的中文描述
+  const src = perks.find((x) => x.ownerId === 'universal' && x.title === p.descFrom);
+  if (!src) throw new Error(`找不到通用技能「${p.descFrom}」，无法复用描述`);
+  const description = src.description;
+
+  const exist = perks.find((x) => x.ownerId === ID && x.titleEn === p.titleEn);
+  if (exist) {
+    if (JSON.stringify(exist.description) !== JSON.stringify(description)) {
+      exist.description = description;
+      updated++;
+    }
+    continue;
+  }
   const k = keys(p.title);
-  const id = `perk:survivor-${p.titleEn.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
   perks.push({
-    id,
+    id: `perk:survivor-${p.titleEn.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
     kind: 'perk',
     ownerId: ID,
     title: p.title,
     titleEn: p.titleEn,
-    description: p.description,
+    description,
     icon: `/icons/${p.icon.replace(/\.png$/i, '.webp')}`,
     glyph: hashGlyph(p.title),
     confidence: 1,
@@ -205,6 +227,6 @@ for (const p of PERKS) {
   added++;
 }
 write('perks/survivor.json', perks);
-console.log(`  技能：新增 ${added} 条（共 ${perks.length} 条）`);
+console.log(`  技能：新增 ${added} 条、更新 ${updated} 条（共 ${perks.length} 条）`);
 
 console.log('\n完成。记得跑 npm run check 自检产物。');

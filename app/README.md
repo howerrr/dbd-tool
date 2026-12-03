@@ -434,13 +434,20 @@ Halloween 章节 2026-01 下架后，迷雾笔记把她整条移除了（`perks.
 owner 都不剩），但仍有大量玩家拥有她 —— 于是 `scripts/patch-laurie.mjs` 把
 角色 + 3 条技能补回来：
 
-- 位置：排在 **妮娅·卡尔森** 之后；顺手把 **比尔 / 埃斯** 的顺序对调（埃斯在前）
+- 位置：人类名册顺序是 **妮娅 → 比尔 → 劳丽 → 埃斯**（脚本里用 `ORDER` 数组固定这四位的相对次序）
 - 技能：最后的生还者（Sole Survivor）/ 果断反击（Decisive Strike）/ 魂牵梦绕（Object of Obsession）
 - 图：头像与 3 个技能图标都取自 dbd wiki（`Category:Character Selection Icons` 的
   `S06 LaurieStrode Portrait.png` + `IconPerks_*.png`），按站内同一套 WebP 参数转码
-- ⚠️ **`description` 目前是空数组**，详情里显示「描述待补录」——
-  中文文案要用游戏内原文，不能自己翻。补的时候直接改脚本里的 `PERKS[].description`
-  再跑一遍 `node scripts/patch-laurie.mjs`（幂等，不会重复插入）
+- **正文复用通用池里「同效果的无版权版本」的中文描述**：Halloween 下架后 Behaviour 把这三个效果
+  换名重发进了通用池，效果没变，所以描述就是官方中文、不用自己翻：
+
+  | 劳丽的技能 | 通用池里的无版权版 |
+  |---|---|
+  | 最后的生还者 Sole Survivor | 活到最后 Down to the Last |
+  | 果断反击 Decisive Strike | 求生意志 Will to Live |
+  | 魂牵梦绕 Object of Obsession | 心系彼此 Bound by Obsession |
+
+  ⚠️ 只搬 `description`，**不搬 `flavor`** —— 风味文本是挂在那条无版权版名下的署名。
 - 角色数因此变成：杀手 45 / 人类 **55**（不含两个「通用」伪条目），人像 100 张
 
 ## 网页端适配（≥900px）
