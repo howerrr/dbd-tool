@@ -601,6 +601,16 @@ button {
   border: 1px solid var(--rarity, var(--line));
   border-radius: 2px;
 }
+/* 能力：正方形 + 阵营色边框 */
+.res__shape[data-kind='power'] {
+  background: var(--elev2);
+  border: 1px solid var(--accent-ring);
+  border-radius: 2px;
+}
+.res__shape[data-kind='power'] img {
+  width: 92%;
+  height: 92%;
+}
 /* 配件图标 84% → 92%：留出 1px 边框和一点点呼吸，但不会像之前那样明显缩在框里 */
 .res__shape[data-kind='addon'] img {
   width: 92%;
@@ -732,6 +742,21 @@ button {
 /* 配件：固定 5 列 */
 .grid--addon {
   grid-template-columns: repeat(var(--cols-addon), 1fr);
+}
+/* 能力：每个杀手只有一项，用固定 96px 的格子靠左，别撑满整行 */
+.grid--power {
+  grid-template-columns: 96px;
+  justify-content: start;
+}
+
+/* ---------- 能力：正方形 + 阵营色细边框（和技能的菱形、配件的稀有度边框区分开） ---------- */
+.cell[data-kind='power'] .cell__frame {
+  background: var(--elev2);
+  border: 1px solid var(--accent-ring);
+  border-radius: 2px;
+}
+.cell[data-kind='power'] .cell__ic {
+  inset: 4%;
 }
 
 /* ---------- 图标格通用 ---------- */
@@ -1112,6 +1137,49 @@ button {
 .detail-head__frame[data-kind='addon'] img {
   width: 92%;
   height: 92%;
+}
+
+/* 能力详情头：正方形 + 阵营色边框，和列表格一致 */
+.detail-head__frame[data-kind='power'] {
+  background: var(--elev2);
+  border: 1px solid var(--accent-ring);
+  border-radius: 2px;
+}
+.detail-head__frame[data-kind='power'] img {
+  width: 92%;
+  height: 92%;
+}
+
+/* ---------- 能力详情里的「数值」块 ----------
+   标签是 wiki 的英文原文（官方中文要从游戏里抄，不自己翻），数值带中文单位。 */
+.numbers {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.numbers__t {
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--ink-faint);
+}
+.numbers__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.numbers__list li {
+  padding: 3px 8px;
+  border: 1px solid var(--line2);
+  border-radius: 3px;
+  background: var(--elev2);
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+  color: var(--ink-dim);
 }
 
 .detail-head__txt {

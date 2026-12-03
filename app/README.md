@@ -403,6 +403,34 @@ wiki 只提供 PNG，1300 张透明图合计 **20.7MB**。杀手总览一次要�
       最短展示一个完整循环（2.4s）再淡出（见「首屏加载动画」一节）
 - [x] 人像响应式三版全部回退，统一 **200px nearLossless** 母版（画质优先）
 
+## 杀手能力（power）
+
+每个杀手一项能力，落在 `public/data/powers/{ownerId}.json`（逃生者没有这个文件）。
+角色页里它排在「技能」前面，图标格是**正方形 + 阵营色边框**（技能的菱形、配件的稀有度边框之外第三种形态）。
+
+分工（`scripts/import-powers.mjs`）：
+
+| 内容 | 来源 |
+|---|---|
+| 中文名称 + 正文描述 | 迷雾笔记 `killer-addons.site.json` 每个模块的 `power`（已含中文正文与数值） |
+| 英文名 + 图标 | dbd wiki 的 `Powers` 页（每个杀手一个 tabber），图标 `IconPowers_*.png` → WebP |
+| **补充数值** | 从 wiki 的 power 段落里抽「标签 + 数值」行 |
+
+**补充数值**举例（抽屉底部「数值」块）：
+
+```
+捕兽夹：2 Bear Traps · 8 Disarmed Bear Traps · Haste +7.5%
+恶魔附身：Slower Movement speed 4.2 m/s · Smaller Terror Radius 16 米 · Default Vaulting time 1.7 秒 …
+```
+
+⚠️ **标签保留英文原文**，只有单位换成中文（秒/米/%）。理由和站内其他中文一样：
+官方中文只能从游戏里抄，不能自己翻。将来拿到游戏内中文，直接改
+`import-powers.mjs` 里 `numbers` 的产出或手改对应 JSON 即可。
+
+抽取规则在 `extractNumbers()` 里，只认 wiki 最常见的几种句式
+（`<标签> of <数值><单位>`、`<数值>% <标签>`、`<数值> <大写名词短语>`），
+全大写小标题（`SPECIAL INTERACTION:` / `MODE:` / `ABILITY:`）会先断开再逐句扫，最多留 10 行。
+
 ## 已知数据缺口
 
 **「版权到期技能」排在通用页里，不单独开一张卡**。

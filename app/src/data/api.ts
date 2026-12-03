@@ -75,6 +75,15 @@ export async function loadAddons(ownerId: string): Promise<Entry[]> {
 }
 
 /**
+ * 杀手能力（每个杀手一项，落在 `data/powers/{ownerId}.json`）。
+ * 逃生者没有这个文件 → 返回空数组。
+ */
+export async function loadPowers(ownerId: string): Promise<Entry[]> {
+  const raw = await getJSON<Entry[]>(asset(`/data/powers/${encodeURIComponent(ownerId)}.json`));
+  return withIcons(raw ?? []);
+}
+
+/**
  * 配件的跨角色搜索索引（881 条，约 160KB，gzip 后 ~25KB）。
  * 只在角色总览打开搜索时按需加载一次，之后走内存缓存。
  */

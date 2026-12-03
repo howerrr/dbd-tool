@@ -188,7 +188,26 @@ console.log('\n[4] 数据一致性');
   // 图标覆盖率
   const perksNoIcon = [...killer, ...survivor].filter((p) => !p.icon).length;
   const addonsNoIcon = [...index].filter((a) => !a.icon).length;
-  ok(`图标覆盖：技能缺 ${perksNoIcon} / 配件缺 ${addonsNoIcon}`);
+
+  /* 杀手能力：每个杀手一份 `data/powers/k-XX.json`，只有一项，图标必须有 */
+  const powerDir = path.join(DIST, 'data/powers');
+  const powerFiles = fs.existsSync(powerDir)
+    ? fs.readdirSync(powerDir).filter((f) => f.endsWith('.json'))
+    : [];
+  const powers = powerFiles.flatMap((f) =>
+    JSON.parse(fs.readFileSync(path.join(powerDir, f), 'utf8')),
+  );
+  const powersNoIcon = powers.filter((p) => !p.icon).length;
+  const killers = owners.owners.filter((o) => o.side === 'killer' && !isPseudo(o));
+  const missingPower = killers.filter((k) => !powerFiles.includes(`${k.id}.json`));
+  ok(
+    `能力 ${powers.length} 项（杀手 ${killers.length} 位，缺 ${missingPower.length} 份），图标缺 ${powersNoIcon}`,
+  );
+  if (missingPower.length) {
+    bad(`缺能力分包：${missingPower.map((k) => k.name).slice(0, 6).join(', ')}`);
+  }
+
+  ok(`图标覆盖：技能缺 ${perksNoIcon} / 配件缺 ${addonsNoIcon} / 能力缺 ${powersNoIcon}`);
 
   // 伪条目（通用 / 版权到期技能）没有抠图属正常，其余角色必须都有
   const avatars = owners.owners.filter((o) => o.avatar).length;

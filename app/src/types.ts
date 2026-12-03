@@ -1,6 +1,6 @@
 export type Side = 'killer' | 'survivor';
 
-export type Kind = 'perk' | 'addon';
+export type Kind = 'perk' | 'addon' | 'power';
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'very-rare' | 'ultra';
 
@@ -37,6 +37,12 @@ export interface Entry {
   /** 占位图标序号（真实图标到位后由 icon 取代） */
   glyph: number;
   confidence?: number;
+  /**
+   * 仅 `power`（杀手能力）有：从 wiki 抽出来的「标签 + 数值」行，
+   * 比如 `Terror Radius 16 米`、`8 Disarmed Bear Traps`。
+   * 标签保留英文原文 —— 官方中文只能从游戏里抄，不自己翻。
+   */
+  numbers?: string[];
   /**
    * 「版权到期」标记：授权到期的角色那三条技能，被 Behaviour 换名重发进了通用池。
    * 它们仍然挂在 `ownerId: 'universal'` 下，只是**排在普通通用技能后面**、
@@ -87,3 +93,10 @@ export const SIDE_LABEL: Record<Side, { cn: string; en: string }> = {
 };
 
 export const isSide = (v: string | undefined): v is Side => v === 'killer' || v === 'survivor';
+
+/** 条目类型的中文标签（搜索结果、详情 chips 共用） */
+export const KIND_LABEL: Record<Kind, string> = {
+  perk: '技能',
+  addon: '配件',
+  power: '能力',
+};

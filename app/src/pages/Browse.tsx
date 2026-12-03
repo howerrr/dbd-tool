@@ -7,13 +7,13 @@ import { Glyph, IconEmpty, UniversalMark } from '../components/Icons';
 import { SearchBar } from '../components/SearchBar';
 import { Section } from '../components/Section';
 import { TabBar, TopBar } from '../components/TopBar';
-import { loadAddonIndex, loadAddons, loadOwners, loadPerks } from '../data/api';
+import { loadAddonIndex, loadAddons, loadOwners, loadPerks, loadPowers } from '../data/api';
 import { canHover } from '../lib/pointer';
 import { rarityStyle } from '../lib/rarity';
 import { matchesAllTerms, matchesQuery, normText } from '../lib/search';
 import { hideSplash } from '../lib/splash';
 import type { AddonIndexEntry, Entry, Owner, OwnersFile, Rarity, Side } from '../types';
-import { RARITY_LABEL, SIDE_LABEL, isSide } from '../types';
+import { KIND_LABEL, RARITY_LABEL, SIDE_LABEL, isSide } from '../types';
 
 /** 角色总览里跨角色搜到的条目（技能或配件） */
 interface CrossHit {
@@ -92,6 +92,8 @@ export default function Browse() {
 
   const [perks, setPerks] = useState<Entry[]>([]);
   const [addons, setAddons] = useState<Entry[]>([]);
+  /** 杀手能力（每个杀手一项，只有杀手有分包） */
+  const [powers, setPowers] = useState<Entry[]>([]);
   const [contentLoading, setContentLoading] = useState(false);
   const [contentError, setContentError] = useState<string | null>(null);
 
@@ -312,6 +314,27 @@ export default function Browse() {
     };
   }, [ownerId, addonCount]);
 
+  /* ---------- 钻取：按角色加载能力分包 ----------
+     只有杀手有 `data/powers/{id}.json`；逃生者不发这个请求。 */
+  useEffect(() => {
+    if (!ownerId || side !== 'killer') {
+      setPowers([]);
+      return;
+    }
+    let alive = true;
+    setPowers([]);
+    loadPowers(ownerId)
+      .then((p) => {
+        if (alive) setPowers(p);
+      })
+      .catch(() => {
+        /* 能力是加分项，加载失败就当没有，不打断整页 */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [ownerId, side]);
+
   /* ---------- 记录上次查看的角色 ---------- */
   useEffect(() => {
     if (ownerId && owner) writeLast(side, ownerId);
@@ -497,12 +520,12 @@ export default function Browse() {
   const entryHits = useMemo(() => {
     if (!drilled) return [] as Entry[];
     // 条目数量在钻取态只有 20 条左右，描述正文直接现算，不用额外缓存
-    return [...ownerPerks, ...addons].filter((e) => {
+    return [...ownerPerks, ...powers, ...addons].filter((e) => {
       const text = normText(e.title + (e.description ?? []).join(''));
       if (!matchesAllTerms(text, activeChipNorms)) return false;
       return matchesQuery(query, e.title, e.titleEn, e, text);
     });
-  }, [drilled, ownerPerks, addons, query, activeChipNorms]);
+  }, [drilled, ownerPerks, powers, addons, query, activeChipNorms]);
 
   /** 输入框有词，或选了至少一个筛选词，都算「检索态」 */
   const filtering = query.trim().length > 0 || activeChips.length > 0;
@@ -626,7 +649,8 @@ export default function Browse() {
     return m;
   }, [perks]);
 
-  const isEmpty = drilled && !contentLoading && ownerPerks.length === 0 && addons.length === 0;
+  const isEmpty =
+    drilled && !contentLoading && ownerPerks.length === 0 && powers.length === 0 && addons.length === 0;
 
   /**
    * 搜索框提示词。提示词只写「能搜什么」，**不拼范围**：
@@ -717,7 +741,7 @@ export default function Browse() {
                     <span className="res__txt">
                       <span className="res__t">{e.title}</span>
                       <span className="res__s">
-                        {e.kind === 'perk' ? '技能' : '配件'}
+                        {KIND_LABEL[e.kind]}
                         {e.rarity ? ` · ${RARITY_LABEL[e.rarity]}` : ''}
                       </span>
                     </span>
@@ -785,7 +809,7 @@ export default function Browse() {
                     <span className="res__txt">
                       <span className="res__t">{h.title}</span>
                       <span className="res__s">
-                        {h.kind === 'perk' ? '技能' : '配件'}
+                        {KIND_LABEL[h.kind]}
                         {h.rarity ? ` · ${RARITY_LABEL[h.rarity]}` : ''}
                         {ownerLabel ? ` · ${ownerLabel}` : ''}
                       </span>
@@ -837,6 +861,14 @@ export default function Browse() {
               </div>
             )}
 
+            {/* 杀手能力：一个杀手一项，排在最前面 */}
+            <Section
+              title="能力"
+              entries={powers}
+              onOpen={openSheet}
+              onHover={previewStart}
+              onHoverEnd={previewEnd}
+            />
             <Section
               title="技能"
               entries={regularPerks}
