@@ -419,6 +419,28 @@ wiki 只提供 PNG，1300 张透明图合计 **20.7MB**。杀手总览一次要�
 > 这种），但因为标签只能是英文、和中文正文混排不好看，已经**去掉**了。
 > 能力页要补数值的话，直接改对应 JSON 的 `description` 更干净。
 
+## 逃生者简介（profile）
+
+每位逃生者在「技能」之前有一段简介，落在 `public/data/profiles/{ownerId}.json`（杀手没有这个文件，
+杀手用的是「能力」）。卡片形态和「能力」一致：正方形 + 阵营色边框，点开抽屉看正文。
+
+分工（`scripts/import-profiles.mjs`）：
+
+| 内容 | 来源 |
+|---|---|
+| 图标 | wiki 上该角色 **Achievements 里的 Adept** 成就图标（`Ach_adept<Name>.jpg` → WebP 128px） |
+| 正文 | wiki 角色页 **Overview** 小节的**第一段** |
+| 中文 | `scripts/data/profile-zh.json`（key = ownerId），由 `import-profiles.mjs` 合并进去 |
+
+要点：
+
+- 角色页名可能是**重定向**（`Bill Overbeck` → `William "Bill" Overbeck`），脚本先走
+  `action=query&redirects=1` 解析真名再抓，否则拿到的是 "Redirect to:" 这种垃圾
+- 中文缺失时会先把英文原文写进数据并标 `needsZh: true`，`verify` 会把「待翻译」数量打出来
+- 译文里提到的技能名（奥蕾拉、瑞克、米琼恩、权泰英、西耶娜那几条）用的是**站内已有的技能中文名**，
+  不是自己另起的译法
+- 新增逃生者时：往 `profile-zh.json` 补一条译文 → `npm run import:profiles`
+
 ## 已知数据缺口
 
 **「版权到期技能」排在通用页里，不单独开一张卡**。

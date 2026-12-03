@@ -84,6 +84,15 @@ export async function loadPowers(ownerId: string): Promise<Entry[]> {
 }
 
 /**
+ * 逃生者简介（每位一段，落在 `data/profiles/{ownerId}.json`）。
+ * 只有逃生者有 → 杀手返回空数组。
+ */
+export async function loadProfile(ownerId: string): Promise<Entry[]> {
+  const raw = await getJSON<Entry[]>(asset(`/data/profiles/${encodeURIComponent(ownerId)}.json`));
+  return withIcons(raw ?? []);
+}
+
+/**
  * 配件的跨角色搜索索引（881 条，约 160KB，gzip 后 ~25KB）。
  * 只在角色总览打开搜索时按需加载一次，之后走内存缓存。
  */

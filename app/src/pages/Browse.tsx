@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { CharacterGrid } from '../components/CharacterGrid';
 import { DetailSheet } from '../components/DetailSheet';
@@ -7,7 +7,7 @@ import { Glyph, IconEmpty, UniversalMark } from '../components/Icons';
 import { SearchBar } from '../components/SearchBar';
 import { Section } from '../components/Section';
 import { TabBar, TopBar } from '../components/TopBar';
-import { loadAddonIndex, loadAddons, loadOwners, loadPerks, loadPowers } from '../data/api';
+import { loadAddonIndex, loadAddons, loadOwners, loadPerks, loadPowers, loadProfile } from '../data/api';
 import { canHover } from '../lib/pointer';
 import { rarityStyle } from '../lib/rarity';
 import { matchesAllTerms, matchesQuery, normText } from '../lib/search';
@@ -94,6 +94,8 @@ export default function Browse() {
   const [addons, setAddons] = useState<Entry[]>([]);
   /** 杀手能力（每个杀手一项，只有杀手有分包） */
   const [powers, setPowers] = useState<Entry[]>([]);
+  /** 逃生者简介（每位一段，只有逃生者有） */
+  const [profile, setProfile] = useState<Entry[]>([]);
   const [contentLoading, setContentLoading] = useState(false);
   const [contentError, setContentError] = useState<string | null>(null);
 
@@ -335,6 +337,27 @@ export default function Browse() {
     };
   }, [ownerId, side]);
 
+  /* ---------- 钻取：按角色加载简介分包 ----------
+     只有逃生者有 `data/profiles/{id}.json`。 */
+  useEffect(() => {
+    if (!ownerId || side !== 'survivor') {
+      setProfile([]);
+      return;
+    }
+    let alive = true;
+    setProfile([]);
+    loadProfile(ownerId)
+      .then((p) => {
+        if (alive) setProfile(p);
+      })
+      .catch(() => {
+        /* 简介是加分项，加载失败就当没有 */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [ownerId, side]);
+
   /* ---------- 记录上次查看的角色 ---------- */
   useEffect(() => {
     if (ownerId && owner) writeLast(side, ownerId);
@@ -520,12 +543,12 @@ export default function Browse() {
   const entryHits = useMemo(() => {
     if (!drilled) return [] as Entry[];
     // 条目数量在钻取态只有 20 条左右，描述正文直接现算，不用额外缓存
-    return [...ownerPerks, ...powers, ...addons].filter((e) => {
+    return [...ownerPerks, ...profile, ...powers, ...addons].filter((e) => {
       const text = normText(e.title + (e.description ?? []).join(''));
       if (!matchesAllTerms(text, activeChipNorms)) return false;
       return matchesQuery(query, e.title, e.titleEn, e, text);
     });
-  }, [drilled, ownerPerks, powers, addons, query, activeChipNorms]);
+  }, [drilled, ownerPerks, profile, powers, addons, query, activeChipNorms]);
 
   /** 输入框有词，或选了至少一个筛选词，都算「检索态」 */
   const filtering = query.trim().length > 0 || activeChips.length > 0;
@@ -650,7 +673,12 @@ export default function Browse() {
   }, [perks]);
 
   const isEmpty =
-    drilled && !contentLoading && ownerPerks.length === 0 && powers.length === 0 && addons.length === 0;
+    drilled &&
+    !contentLoading &&
+    ownerPerks.length === 0 &&
+    powers.length === 0 &&
+    profile.length === 0 &&
+    addons.length === 0;
 
   /**
    * 搜索框提示词。提示词只写「能搜什么」，**不拼范围**：
@@ -865,6 +893,14 @@ export default function Browse() {
             <Section
               title="能力"
               entries={powers}
+              onOpen={openSheet}
+              onHover={previewStart}
+              onHoverEnd={previewEnd}
+            />
+            {/* 逃生者简介：Adept 图标 + 一段人物概览，排在技能前面 */}
+            <Section
+              title="简介"
+              entries={profile}
               onOpen={openSheet}
               onHover={previewStart}
               onHoverEnd={previewEnd}

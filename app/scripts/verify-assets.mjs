@@ -207,6 +207,25 @@ console.log('\n[4] 数据一致性');
     bad(`缺能力分包：${missingPower.map((k) => k.name).slice(0, 6).join(', ')}`);
   }
 
+  /* 逃生者简介：每位一份 `data/profiles/s-XX.json`，一项，图标必须有 */
+  const profileDir = path.join(DIST, 'data/profiles');
+  const profileFiles = fs.existsSync(profileDir)
+    ? fs.readdirSync(profileDir).filter((f) => f.endsWith('.json'))
+    : [];
+  const profiles = profileFiles.flatMap((f) =>
+    JSON.parse(fs.readFileSync(path.join(profileDir, f), 'utf8')),
+  );
+  const profilesNoIcon = profiles.filter((p) => !p.icon).length;
+  const profilesNoZh = profiles.filter((p) => p.needsZh).length;
+  const survivors = owners.owners.filter((o) => o.side === 'survivor' && !isPseudo(o));
+  const missingProfile = survivors.filter((s) => !profileFiles.includes(`${s.id}.json`));
+  ok(
+    `简介 ${profiles.length} 份（逃生者 ${survivors.length} 位，缺 ${missingProfile.length} 份），图标缺 ${profilesNoIcon}，待翻译 ${profilesNoZh}`,
+  );
+  if (missingProfile.length) {
+    bad(`缺简介分包：${missingProfile.map((s) => s.name).slice(0, 6).join(', ')}`);
+  }
+
   ok(`图标覆盖：技能缺 ${perksNoIcon} / 配件缺 ${addonsNoIcon} / 能力缺 ${powersNoIcon}`);
 
   // 伪条目（通用 / 版权到期技能）没有抠图属正常，其余角色必须都有

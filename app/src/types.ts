@@ -1,6 +1,6 @@
-export type Side = 'killer' | 'survivor';
+﻿export type Side = 'killer' | 'survivor';
 
-export type Kind = 'perk' | 'addon' | 'power';
+export type Kind = 'perk' | 'addon' | 'power' | 'profile';
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'very-rare' | 'ultra';
 
@@ -93,4 +93,5 @@ export const KIND_LABEL: Record<Kind, string> = {
   perk: '技能',
   addon: '配件',
   power: '能力',
+  profile: '简介',
 };

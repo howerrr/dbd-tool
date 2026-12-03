@@ -1,4 +1,4 @@
-/* ============================================================
+﻿/* ============================================================
    全局重置与移动端基线
    ============================================================ */
 * {
@@ -601,13 +601,15 @@ button {
   border: 1px solid var(--rarity, var(--line));
   border-radius: 2px;
 }
-/* 能力：正方形 + 阵营色边框 */
-.res__shape[data-kind='power'] {
+/* 能力 / 简介：正方形 + 阵营色边框 */
+.res__shape[data-kind='power'],
+.res__shape[data-kind='profile'] {
   background: var(--elev2);
   border: 1px solid var(--accent-ring);
   border-radius: 2px;
 }
-.res__shape[data-kind='power'] img {
+.res__shape[data-kind='power'] img,
+.res__shape[data-kind='profile'] img {
   width: 92%;
   height: 92%;
 }
@@ -743,8 +745,9 @@ button {
 .grid--addon {
   grid-template-columns: repeat(var(--cols-addon), 1fr);
 }
-/* 能力：每个杀手只有一项，用固定 96px 的格子靠左，别撑满整行 */
-.grid--power {
+/* 能力 / 简介：每个角色只有一项，用固定 96px 的格子靠左，别撑满整行 */
+.grid--power,
+.grid--profile {
   grid-template-columns: 96px;
   justify-content: start;
 }
@@ -755,8 +758,14 @@ button {
   border: 1px solid var(--accent-ring);
   border-radius: 2px;
 }
-.cell[data-kind='power'] .cell__ic {
+.cell[data-kind='power'] .cell__ic,
+.cell[data-kind='profile'] .cell__ic {
   inset: 4%;
+}
+.cell[data-kind='profile'] .cell__frame {
+  background: var(--elev2);
+  border: 1px solid var(--accent-ring);
+  border-radius: 2px;
 }
 
 /* ---------- 图标格通用 ---------- */
@@ -1145,9 +1154,15 @@ button {
   border: 1px solid var(--accent-ring);
   border-radius: 2px;
 }
-.detail-head__frame[data-kind='power'] img {
+.detail-head__frame[data-kind='power'] img,
+.detail-head__frame[data-kind='profile'] img {
   width: 92%;
   height: 92%;
+}
+.detail-head__frame[data-kind='profile'] {
+  background: var(--elev2);
+  border: 1px solid var(--accent-ring);
+  border-radius: 2px;
 }
 
 .detail-head__txt {
